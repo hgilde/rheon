@@ -3373,6 +3373,19 @@ model that only the new build has is listed as an addition and passes.
 
 ### Performance
 
+- **`ftrl` without `standardize` no longer reads its scaler's warm-up
+  every row.** The read, one row's weight and Kish's count from sums of
+  squares kept at a power of two of their own, fed only the scaler, which
+  such a model does not have. On arm64 the standard case (20 features)
+  runs 3,322 instructions a row where it ran 3,351 (v2.0.0: 3,236; the
+  rest is the bound on each target's sum of squared gradients, which keeps
+  a sum from overflowing), counted by the process's retired-instruction
+  counter around a block of 1,000 rows; its time, 0.99 of the build before
+  in both code layouts, is within an identical binary's spread. Outputs
+  and states unchanged to the bit. x86-64 is not timed yet. Keeping each
+  target's largest sum as the sums move, in place of the bound's pass over
+  them, cost 12 instructions a row more than it saved, so the pass stays.
+
 - **`holt` takes 4% fewer instructions a row: its forecasts at horizons
   are formed in a pass of their own, ahead of the loop that learns.** The
   loop held a branch for them on every target of every row, asked for or
