@@ -714,7 +714,11 @@ target (from either parent or child), and after row `t` the child solves toward
 the parent's post-row-`t` coefficients. Parent and child must share the same
 `targets`, `features` (in the same order), and `fit_intercept`; the parent must
 fit linear feature coefficients on a single decay and ridge slot and cannot
-carry a shorter `embargo` or looser `label_clock` than the child. Passing a
+carry a shorter `embargo` or looser `label_clock` than the child. With no
+clock an embargo counts the rows of its spec's group, so a grouped child's
+embargo needs a parent with the same `group`. A parent counting the whole
+bank's rows would learn each target before the child's group releases it and
+pass it on in its coefficients. Passing a
 column name as `coef_prior="<col>"` paired with `prior_weight` supplies the same
 row-varying prior mean from a `List(Float64)` column in the input frame. Both
 modes compose with `standardize=True`, `fit_intercept=False`, `ridge_scale`,

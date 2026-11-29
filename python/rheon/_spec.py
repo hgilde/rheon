@@ -1692,7 +1692,11 @@ def ewridge(
         ``features`` (in the same order), and ``fit_intercept``; the parent
         must fit linear feature coefficients on a single decay and ridge slot
         and must not have a shorter ``embargo`` or looser ``label_clock`` than
-        the child. Refused without ``prior_weight``, beside a column
+        the child. With no clock an embargo counts the rows of its spec's
+        group, so a grouped child's embargo needs a parent with the same
+        ``group``. A parent counting the whole bank's rows would learn each
+        target before the child's group releases it and pass it on in its
+        coefficients. Refused without ``prior_weight``, beside a column
         ``coef_prior``, or beside ``evidence = True``. Default none.
     ``prior_weight``
         Positive finite shrinkage strength, in pseudo-observation weight units

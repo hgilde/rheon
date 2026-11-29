@@ -1554,6 +1554,19 @@ model that only the new build has is listed as an addition and passes.
   after another's refit has run now refits where it gave its refit up.
   Moves: `huber.*`, `quantile.*`, `sgd.*`, `marginal.*`, `glm.*`,
   `expectile.*`.
+- **A `prior_from` parent pooled over a grouped child's groups is refused
+  under a row embargo** (PLAN 584-tr). Without a clock an embargo counts
+  the rows of its spec's group, so a parent with no `group` released each
+  label after that many rows of the whole bank, sooner than the child's
+  group did, and its coefficients passed the label to the child before the
+  child's own embargo had: with two groups alternating and an embargo of 3
+  on both, a target moved at row 60 moved the child's predictions from row
+  63, where its group releases it at row 66. The bank now refuses such a
+  parent, or one grouped by another key, when it is built, as `seqtest`
+  refuses a test pooled over a side's groups, naming the remedy: give the
+  parent the child's `group`, or give both specs a clock and the embargo
+  in its units. A grouped parent under a pooled child, the same grouping,
+  and any grouping on a clock are accepted, and nothing they compute moves.
 - **`seqtest(a=, b=)` refuses a comparison that would count a trial before
   its label is released** (PLAN 584-tr, review item 7). A side under an
   `embargo` or a `label_clock` writes its residual on the row it scores,

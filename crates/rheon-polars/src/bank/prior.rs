@@ -13,6 +13,8 @@ use super::{Groups, Layout, SpecDerived, Streams, place_of};
 
 #[cfg(test)]
 mod compare_causality_tests;
+#[cfg(test)]
+mod prior_causality_tests;
 
 /// Resolve all `prior_from` edges, enforce parent/child compatibility and
 /// embargo / `label_clock` causality, refuse cycles, and return topological
@@ -152,7 +154,12 @@ pub(super) fn resolve_dag(
 }
 
 /// Enforce that `parent` cannot leak future targets into `child` when `child`
-/// delays target availability via `embargo` or `label_clock`.
+/// delays target availability via `embargo` or `label_clock`: the parent's
+/// delay must be at least the child's, in the same units on the same clock,
+/// and without a clock, where an embargo counts the rows of its spec's group,
+/// a parent pooled over a grouped child's groups (or grouped by another key)
+/// would count rows that pass sooner ([`row_embargo_passes_sooner`]), the
+/// rule [`check_compare_causality`] applies to a `seqtest`'s sides.
 fn check_delay_causality(child: &Spec, parent: &Spec) -> Result<(), String> {
     if let Some(cl) = &child.label_clock {
         let same_label = parent
@@ -205,8 +212,41 @@ fn check_delay_causality(child: &Spec, parent: &Spec) -> Result<(), String> {
                 child.name, parent.name, parent.name
             ));
         }
+        if row_embargo_passes_sooner(child, parent) {
+            return Err(format!(
+                "spec {:?}: child sets embargo={ce} in rows of its group {:?}, but \
+                 prior_from={:?} counts its embargo in rows of {}, which pass sooner, so the \
+                 parent would learn a target before the child may and pass it on in its \
+                 coefficients. Give {:?} group={:?}, or give both specs a clock and the \
+                 embargo in its units.",
+                child.name,
+                child.group.as_deref().unwrap_or_default(),
+                parent.name,
+                rows_counted_by(parent),
+                parent.name,
+                child.group.as_deref().unwrap_or_default()
+            ));
+        }
     }
     Ok(())
+}
+
+/// Whether `counting`'s row embargo can pass before `waiting`'s does when
+/// both are set to the same value. Without a clock an embargo counts the
+/// rows of its spec's group, so one counted over the whole bank, or over
+/// another grouping, passes sooner than one counted in the rows of a single
+/// group of `waiting`'s, which is a subset of them; on a clock the embargo
+/// is time, the same for every group. A grouped `counting` under a pooled
+/// `waiting` passes no sooner: its group's rows are a subset of the bank's.
+fn row_embargo_passes_sooner(waiting: &Spec, counting: &Spec) -> bool {
+    counting.clock.is_none() && waiting.group.is_some() && counting.group != waiting.group
+}
+
+/// The rows a spec's row embargo counts, for an error message.
+fn rows_counted_by(spec: &Spec) -> String {
+    spec.group
+        .as_deref()
+        .map_or_else(|| "the whole bank".to_string(), |g| format!("group {g:?}"))
 }
 
 /// Enforce that a `seqtest` comparing `side` (its `role`, `a` or `b`, naming
@@ -273,16 +313,14 @@ fn check_compare_causality(test: &Spec, role: &str, name: &str, side: &Spec) -> 
         }
         // Without a clock an embargo counts the group's rows: a test pooled
         // over a side's groups would count bank rows and release early.
-        if test.clock.is_none() && side.group.is_some() && test.group != side.group {
+        if row_embargo_passes_sooner(side, test) {
             return Err(format!(
                 "spec {t:?}: seqtest {role} = {name:?} sets embargo={se} in rows of its group \
                  {:?}, but {t:?} counts its embargo in rows of {}, which pass sooner, so it \
                  would count a trial before its label is released. Give {t:?} group={:?}, or \
                  give both specs a clock and the embargo in its units.",
                 side.group.as_deref().unwrap_or_default(),
-                test.group
-                    .as_deref()
-                    .map_or_else(|| "the whole bank".to_string(), |g| format!("group {g:?}")),
+                rows_counted_by(test),
                 side.group.as_deref().unwrap_or_default()
             ));
         }
