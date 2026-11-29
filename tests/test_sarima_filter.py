@@ -384,12 +384,14 @@ def test_a_season_of_168_is_sarimax_too():
     4 ulps of the largest ``|w|``, and ``ŷ_t`` within 4 of the largest
     ``|y|`` (0.88 and 0.95 when measured). statsmodels is the second
     opinion, and the inexact side here: its predictions are up to 12.5
-    ulps from the exact ones (row 130 when measured; its stationary
-    covariance, a Lyapunov solution at 170 states, is the less exact
-    start), so it is held to 13 against them, and the two filters to each
-    other within the sum of their bounds. An 80-bit Kalman filter from the
-    defining series of the start measured the same: the core 0.88 ulps
-    off, statsmodels 12.5."""
+    ulps from the exact ones on the Linux box this was written on (row 130;
+    its stationary covariance, a Lyapunov solution at 170 states, is the
+    less exact start) and up to 30.2 on macOS arm64 (row 158), where
+    scipy's and numpy's BLAS round differently, so it is held to 32 against
+    them, and the two filters to each other within the sum of their
+    bounds. An 80-bit Kalman filter from the defining series of the start
+    measured the same: the core 0.88 ulps off, statsmodels 12.5. The bound
+    on the core, 4 ulps, is the one under test and does not move."""
     order, seasonal = (1, 1, 1), (1, 1, 1, 168)
     params = [0.5, -0.3, 0.4, -0.5, 2.0]
     y, _ = _sim(order, seasonal, params, 600, seed=5)
@@ -406,9 +408,9 @@ def test_a_season_of_168_is_sarimax_too():
 
     ours, sm = ulps(mine), ulps(theirs)
     assert max(ours) <= 4.0, f"the core: {max(ours):.2f} ulps at row {int(np.argmax(ours))}"
-    assert max(sm) <= 13.0, f"statsmodels: {max(sm):.2f} ulps at row {int(np.argmax(sm))}"
+    assert max(sm) <= 32.0, f"statsmodels: {max(sm):.2f} ulps at row {int(np.argmax(sm))}"
     both = float(np.max(np.abs(mine - theirs)) / unit)
-    assert both <= 4.0 + 13.0, f"the two filters part by {both:.2f} ulps"
+    assert both <= 4.0 + 32.0, f"the two filters part by {both:.2f} ulps"
     y_unit = np.spacing(np.max(np.abs(y)))
     back = [
         b + mp.mpf(float(v)) - mp.mpf(float(u)) for b, v, u in zip(exact, y[depth:], w, strict=True)
