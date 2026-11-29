@@ -6195,7 +6195,7 @@ dataset = ""
 tests = [
     "tests/test_second_opinion_ets.py::TestFiftySeeds::test_holtwinters_known",
 ]
-oracles = { "statsmodels" = "0.15.0" }
+oracles = { "mpmath" = "1.4.1", "statsmodels" = "0.15.0" }
 dataset = ""
 
 [case."second_opinion_ets.ets_known.add_add_add_error"]
@@ -6281,48 +6281,6 @@ worst = 6.0
 p95 = 6.0
 n = 50
 floor = 16.0
-
-[case."second_opinion_ets.holtwinters_known.add_add"]
-ideal = 0.0
-worst = 0.0
-p95 = 0.0
-n = 50
-floor = 5.0
-
-[case."second_opinion_ets.holtwinters_known.add_damped"]
-ideal = 0.0
-worst = 0.0
-p95 = 0.0
-n = 50
-floor = 5.0
-
-[case."second_opinion_ets.holtwinters_known.add_none"]
-ideal = 0.0
-worst = 0.0
-p95 = 0.0
-n = 50
-floor = 5.0
-
-[case."second_opinion_ets.holtwinters_known.mul_add"]
-ideal = 0.0
-worst = 0.0
-p95 = 0.0
-n = 50
-floor = 5.0
-
-[case."second_opinion_ets.holtwinters_known.mul_damped"]
-ideal = 0.0
-worst = 0.0
-p95 = 0.0
-n = 50
-floor = 5.0
-
-[case."second_opinion_ets.holtwinters_known.mul_none"]
-ideal = 0.0
-worst = 0.0
-p95 = 0.0
-n = 50
-floor = 5.0
 
 [group."second_opinion_garch.arch_grids"]
 tests = [
@@ -8350,6 +8308,36 @@ floor = 8.0
 ideal = 0.0
 n = 50
 floor = 8.0
+
+[case."second_opinion_ets.holtwinters_known.add_add_exact"]
+ideal = 0.0
+n = 50
+floor = 12.0
+
+[case."second_opinion_ets.holtwinters_known.add_damped_exact"]
+ideal = 0.0
+n = 50
+floor = 12.0
+
+[case."second_opinion_ets.holtwinters_known.add_none_exact"]
+ideal = 0.0
+n = 50
+floor = 12.0
+
+[case."second_opinion_ets.holtwinters_known.mul_add_exact"]
+ideal = 0.0
+n = 50
+floor = 12.0
+
+[case."second_opinion_ets.holtwinters_known.mul_damped_exact"]
+ideal = 0.0
+n = 50
+floor = 12.0
+
+[case."second_opinion_ets.holtwinters_known.mul_none_exact"]
+ideal = 0.0
+n = 50
+floor = 12.0
 
 # --- raises
 
@@ -10655,3 +10643,35 @@ to = 0.392124
 date = 2026-11-28
 reason = "PLAN 587 (A4) replaced glm's fixed refit_rows = max(200, 10*k) default with an adaptive doubling batch IRLS refit gated on Kish effective sample size and leverage (max_i h_i <= 1/16); early high-leverage and canonical-link edge cases shift modestly when the initial batch closes adaptively while tightening twenty_features by 56% (nulls 1 to 0), log_linear_truth by 22%, weights_with_zeros by 21% and tweedie_1_5_zeros by 12% on darwin-arm64; CI's linux-x86_64 run sets the ledger's final numbers"
 changelog = "Adaptive first-principles start and refit gates replace fixed row windows in"
+
+# --- retired
+
+[[retired]]
+key = "second_opinion_ets.holtwinters_known.add_add"
+date = 2026-11-29
+reason = "The grid held holt to statsmodels' ExponentialSmoothing within 5 ulps, but the two are two computations of the exact value, not one: holt's decays are its exp2, statsmodels' Python's 0.5 ** x (pow), and CI's Linux x86-64 read them 6 to 7 ulps apart in the damped and multiplicative forms (add_damped 6, mul_none 6, mul_add 7, mul_damped 7, 2026-11-29). holt is now held to the exact recursion at 50 digits (mpmath), in units of u(|v| + c) at the one-seed test's derived bound of 12, as the case of the same form ending _exact; statsmodels stays a second opinion, held to the exact value at 128 ulps."
+
+[[retired]]
+key = "second_opinion_ets.holtwinters_known.add_damped"
+date = 2026-11-29
+reason = "The grid held holt to statsmodels' ExponentialSmoothing within 5 ulps, but the two are two computations of the exact value, not one: holt's decays are its exp2, statsmodels' Python's 0.5 ** x (pow), and CI's Linux x86-64 read them 6 to 7 ulps apart in the damped and multiplicative forms (add_damped 6, mul_none 6, mul_add 7, mul_damped 7, 2026-11-29). holt is now held to the exact recursion at 50 digits (mpmath), in units of u(|v| + c) at the one-seed test's derived bound of 12, as the case of the same form ending _exact; statsmodels stays a second opinion, held to the exact value at 128 ulps."
+
+[[retired]]
+key = "second_opinion_ets.holtwinters_known.add_none"
+date = 2026-11-29
+reason = "The grid held holt to statsmodels' ExponentialSmoothing within 5 ulps, but the two are two computations of the exact value, not one: holt's decays are its exp2, statsmodels' Python's 0.5 ** x (pow), and CI's Linux x86-64 read them 6 to 7 ulps apart in the damped and multiplicative forms (add_damped 6, mul_none 6, mul_add 7, mul_damped 7, 2026-11-29). holt is now held to the exact recursion at 50 digits (mpmath), in units of u(|v| + c) at the one-seed test's derived bound of 12, as the case of the same form ending _exact; statsmodels stays a second opinion, held to the exact value at 128 ulps."
+
+[[retired]]
+key = "second_opinion_ets.holtwinters_known.mul_add"
+date = 2026-11-29
+reason = "The grid held holt to statsmodels' ExponentialSmoothing within 5 ulps, but the two are two computations of the exact value, not one: holt's decays are its exp2, statsmodels' Python's 0.5 ** x (pow), and CI's Linux x86-64 read them 6 to 7 ulps apart in the damped and multiplicative forms (add_damped 6, mul_none 6, mul_add 7, mul_damped 7, 2026-11-29). holt is now held to the exact recursion at 50 digits (mpmath), in units of u(|v| + c) at the one-seed test's derived bound of 12, as the case of the same form ending _exact; statsmodels stays a second opinion, held to the exact value at 128 ulps."
+
+[[retired]]
+key = "second_opinion_ets.holtwinters_known.mul_damped"
+date = 2026-11-29
+reason = "The grid held holt to statsmodels' ExponentialSmoothing within 5 ulps, but the two are two computations of the exact value, not one: holt's decays are its exp2, statsmodels' Python's 0.5 ** x (pow), and CI's Linux x86-64 read them 6 to 7 ulps apart in the damped and multiplicative forms (add_damped 6, mul_none 6, mul_add 7, mul_damped 7, 2026-11-29). holt is now held to the exact recursion at 50 digits (mpmath), in units of u(|v| + c) at the one-seed test's derived bound of 12, as the case of the same form ending _exact; statsmodels stays a second opinion, held to the exact value at 128 ulps."
+
+[[retired]]
+key = "second_opinion_ets.holtwinters_known.mul_none"
+date = 2026-11-29
+reason = "The grid held holt to statsmodels' ExponentialSmoothing within 5 ulps, but the two are two computations of the exact value, not one: holt's decays are its exp2, statsmodels' Python's 0.5 ** x (pow), and CI's Linux x86-64 read them 6 to 7 ulps apart in the damped and multiplicative forms (add_damped 6, mul_none 6, mul_add 7, mul_damped 7, 2026-11-29). holt is now held to the exact recursion at 50 digits (mpmath), in units of u(|v| + c) at the one-seed test's derived bound of 12, as the case of the same form ending _exact; statsmodels stays a second opinion, held to the exact value at 128 ulps."
