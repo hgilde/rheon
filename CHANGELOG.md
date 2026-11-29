@@ -1530,6 +1530,20 @@ model that only the new build has is listed as an addition and passes.
 
 ### Fixed
 
+- **`glm`'s adaptive refit no longer commits a fit that a few rows of high
+  leverage determine by themselves.** Its rule for a fit with a row past the
+  leverage cut, at most one row in 20 above half the cut, now also asks the
+  rows under it to determine, by their own information beside the ridge, at
+  least half of the fit's effective degrees of freedom. Under a Tweedie power
+  of 3, a target of `2.7e-15` among 128 rows gave a penalized fit with `|β|`
+  29 that met that row's `ln y` and sent every other row's mean far past its
+  own; whether it was committed turned on whether its IRLS reached its
+  rounding-floor stop within its passes, which the targets' last bits
+  decided, and once committed the path stayed past 10 to the end. It now
+  waits for the next doubling, whose fit is the stream's. No fit the rule
+  committed over the 500 default streams of the GLM second-opinion tests, nor
+  any of the canonical-link grid's, moved (in each the rows under the cut
+  determine about all of the fit). Moves: `glm.*`.
 - **Stage 1c review residue (`578c`/`578e`/`578j`) and hot-path instruction
   budgets:** closed `MERGE-2` (exact `i128` `restart_after_step_back` past 104
   days / `2^53`), `MERGE-4` (eager `by`-dtype validation, `restarts` overflow

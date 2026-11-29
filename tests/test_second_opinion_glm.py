@@ -861,7 +861,33 @@ def test_the_default_spec_takes_a_far_target_after_its_refit(family, power):
 @pytest.mark.parametrize(("family", "power"), DEFAULT_FAMILIES)
 def test_the_default_spec_takes_a_far_target_over_100_seeds(family, power):
     """Over 100 seeds no bank path passes ``|coef|`` 10, where the unguarded
-    recursion from the same refit does on ``DEFAULT_RUNAWAYS`` of them."""
+    recursion from the same refit does on ``DEFAULT_RUNAWAYS`` of them. The
+    bank's count is asserted first: it is the claim, and the other only
+    shows the streams are hard."""
     on, off, _ = zip(*(default_seed(family, power, s) for s in range(100)), strict=True)
-    assert sum(off) == DEFAULT_RUNAWAYS[case_name(family, power)], sum(off)
     assert sum(on) == 0, sum(on)
+    assert sum(off) == DEFAULT_RUNAWAYS[case_name(family, power)], sum(off)
+
+
+def test_the_adaptive_refit_waits_while_a_few_rows_hold_the_fit():
+    """Seed 96 of the Tweedie stream at ``p = 3``, its targets scaled by
+    ``1 + 2**-52``: among its first 128 rows a target of ``2.7e-15``, whose
+    unit deviance ``(y − μ)²/(y μ²)`` near ``μ = e^η`` far above it is
+    ``1/y``, 3.7e14, so the penalized fit of those rows meets that row's and
+    one other's ``ln y`` and sends every other row's ``μ`` far past its own,
+    with ``|β|`` 29. Its IRLS stopped at its rounding floor within its
+    passes on these targets and not on the unscaled ones, and only four of
+    the 128 rows were above half the leverage cut, so the bulk's count rule
+    committed it; the bank's path stayed past 10 to the end, and the
+    longhand from it ran away too. Over the 100 seeds such a change of the
+    targets' last bits read 34 runaways here, the count CI's Windows legs
+    read, where numpy's Gamma draws take the platform's ``pow``, and one
+    bank path past 10. The other rows' information determined 0.94 of the
+    fit's 2.82 degrees of freedom by itself, and the refit now waits while
+    the rows under the cut determine less than half of them: here until 256
+    rows, whose fit is the stream's."""
+    X, y = log_design("tweedie", 3.0, 400, 96)
+    y = y * (1.0 + 2.0**-52)
+    y[350] = max(y[350], 1.0) * 1000.0
+    got = rheon_path("tweedie", 3.0, X, y)
+    assert np.all(np.abs(got) < 10.0), np.abs(got).max()

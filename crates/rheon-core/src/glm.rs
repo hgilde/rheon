@@ -247,6 +247,47 @@ pub const DEFAULT_GLM_REFIT_ROWS: u32 = 200;
 const ADAPTIVE_H_CUT: f64 = 0.0625;
 /// Smallest initial row count before the first adaptive refit check.
 const ADAPTIVE_MIN_INIT: u32 = 16;
+
+/// The adaptive refit's rule for a fit whose largest leverage is past
+/// [`ADAPTIVE_H_CUT`], the bulk's: at most one row in 20 above half the
+/// cut, the rows' Kish count at least `edf / ADAPTIVE_H_CUT`, and the rows
+/// at or under half the cut determining by themselves at least half of the
+/// fit's `edf`: `edf_alone`, the effective degrees of freedom of their
+/// information beside the ridge, `tr(G_b (G_b + R I)⁻¹)`. So a few rows of
+/// high leverage may pin a direction the bulk also determines -- an
+/// outlier's -- but not be what determines the fit. Under a Tweedie power
+/// of 3, a target near 0 (`2.7e-15`) gave a 128-row fit whose `η` met that
+/// row's and one other's `ln y`, every other row's `μ` far past its own and
+/// its Fisher weight `μ^(2−p)` with it: `|β|` 29, the rest determining 0.94
+/// of its 2.82. Where the bulk carries the fit the two are about equal (an
+/// outlier's row at `h` 0.997: 2.96 of 2.99; the fits this rule settled
+/// over the 500 default streams of `test_second_opinion_glm.py`).
+fn bulk_settled(hi_count: usize, n_rows: usize, n_kish: f64, edf: f64, edf_alone: f64) -> bool {
+    20 * hi_count <= n_rows && n_kish >= (1.0 / ADAPTIVE_H_CUT) * edf && 2.0 * edf_alone >= edf
+}
+
+/// `tr(G (G + r I)⁻¹) = k − r tr((G + r I)⁻¹)`, the effective degrees of
+/// freedom of the information `G` (packed lower) beside the ridge `r`, from
+/// its factor in `l`; `None` where `G + r I` has no factor.
+fn edf_of(g: &[f64], r: f64, k: usize, l: &mut Vec<f64>, v: &mut Vec<f64>) -> Option<f64> {
+    if !factor_ridged(g, r, k, l) {
+        return None;
+    }
+    // `tr((L Lᵀ)⁻¹) = Σ_e |L⁻¹ e|²`, a forward solve for each unit vector.
+    let mut tr = 0.0;
+    v.resize(k, 0.0);
+    for e in 0..k {
+        for i in 0..k {
+            let mut s = if i == e { 1.0 } else { 0.0 };
+            for m in 0..i {
+                s -= l[at(i, m)] * v[m];
+            }
+            v[i] = s / l[at(i, i)];
+        }
+        tr += v.iter().map(|t| t * t).sum::<f64>();
+    }
+    Some(k as f64 - r * tr)
+}
 /// Kish effective sample growth floor across a doubling: under finite
 /// `half_life`, once doubling adds at most 15% effective weight the buffer
 /// has plateaued and commits.
@@ -345,8 +386,9 @@ pub struct GlmCfg {
     /// [`GLM_GROUP_REFIT_CAP`], at most 64 MiB (docs/PLAN.md task 538).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_state_bytes: Option<u64>,
-    /// Adaptive doubling refit gated on leverage (`h_max ≤ 1/16` or ≥95% of
-    /// rows at `h_i ≤ 1/32`, with `n_kish ≥ 16 · edf`, plus decay-plateau
+    /// Adaptive doubling refit gated on leverage (`h_max ≤ 1/16`, or ≥95% of
+    /// rows at `h_i ≤ 1/32` whose information alone determines at least half
+    /// of `edf`; either with `n_kish ≥ 16 · edf`, plus decay-plateau
     /// handling) and bounded strictly by `max_state_bytes`.
     #[serde(default, skip_serializing_if = "is_false")]
     pub adaptive_refit: bool,
@@ -1059,6 +1101,8 @@ impl Glm {
             let u = &mut self.work.d;
             u.resize(k, 0.0);
             let (mut h_max, mut edf, mut hi_count) = (0.0_f64, 0.0_f64, 0usize);
+            // The information of the rows at or under half the cut.
+            let mut g_bulk = vec![0.0; k * (k + 1) / 2];
             for row in rows.chunks_exact(nf + 2) {
                 let v = row[nf + 1];
                 x[off..].copy_from_slice(&row[..nf]);
@@ -1088,6 +1132,12 @@ impl Glm {
                 edf += h;
                 if h > 0.5 * ADAPTIVE_H_CUT {
                     hi_count += 1;
+                } else {
+                    for i in 0..k {
+                        for m in 0..=i {
+                            g_bulk[at(i, m)] += c * x[i] * x[m];
+                        }
+                    }
                 }
             }
             let n_kish = if w2_sum > 0.0 {
@@ -1097,7 +1147,10 @@ impl Glm {
             };
             let r = &mut self.refit[j];
             let primary = h_max <= ADAPTIVE_H_CUT && n_kish >= (1.0 / ADAPTIVE_H_CUT) * edf;
-            let bulk_settled = 20 * hi_count <= n_rows && n_kish >= (1.0 / ADAPTIVE_H_CUT) * edf;
+            // The bulk with no factor determines nothing alone.
+            let mut l_bulk = Vec::new();
+            let edf_alone = edf_of(&g_bulk, self.cfg.ridge, k, &mut l_bulk, u).unwrap_or(0.0);
+            let bulk_settled = bulk_settled(hi_count, n_rows, n_kish, edf, edf_alone);
             let decay_plateau =
                 r.tried > 0 && r.prev_n_kish > 0.0 && n_kish <= DECAY_PLATEAU_RATIO * r.prev_n_kish;
             if !(primary || bulk_settled || decay_plateau) {
