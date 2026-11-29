@@ -207,8 +207,8 @@ impl Ssm {
         let mut ap = vec![0.0; r * r];
         let mut apa = vec![0.0; r * r];
         for _ in 0..64 {
-            matmul(&a, &p, &mut ap, r, false);
-            matmul(&ap, &a, &mut apa, r, true);
+            square_product(&a, &p, &mut ap, r, false);
+            square_product(&ap, &a, &mut apa, r, true);
             let scale = p.iter().fold(0.0_f64, |m, v| m.max(v.abs()));
             let mut small = true;
             for (pi, add) in p.iter_mut().zip(&apa) {
@@ -223,15 +223,17 @@ impl Ssm {
             if small {
                 return Some(p);
             }
-            matmul(&a, &a.clone(), &mut ap, r, false);
+            square_product(&a, &a.clone(), &mut ap, r, false);
             std::mem::swap(&mut a, &mut ap);
         }
         None
     }
 }
 
-/// `out = x y` (or `x y'` with `transpose_y`), `r x r`, row-major.
-fn matmul(x: &[f64], y: &[f64], out: &mut [f64], r: usize, transpose_y: bool) {
+/// `out = x y` (or `x y'` with `transpose_y`), `r x r`, row-major: a plain
+/// triple loop, not faer's product, so it is not one of the calls
+/// `rheon-bench`'s `product_memory` counts.
+fn square_product(x: &[f64], y: &[f64], out: &mut [f64], r: usize, transpose_y: bool) {
     for i in 0..r {
         for j in 0..r {
             let mut s = 0.0;
