@@ -1074,6 +1074,7 @@ fn output_index_base(spec: &Spec) -> Vec<FieldMeta> {
                 "mahal" => rheon_core::EwCovStat::Mahal,
                 "loglik" => rheon_core::EwCovStat::Loglik,
                 "lag_corr" => rheon_core::EwCovStat::LagCorr,
+                "shrinkage" => rheon_core::EwCovStat::Shrinkage,
                 _ => rheon_core::EwCovStat::Corr,
             })
             .collect();
@@ -1105,7 +1106,9 @@ fn output_index_base(spec: &Spec) -> Vec<FieldMeta> {
                         meta.push((name.clone(), vec![col.clone()], None, None, None));
                     }
                 }
-                rheon_core::EwCovStat::Mahal | rheon_core::EwCovStat::Loglik => {
+                rheon_core::EwCovStat::Mahal
+                | rheon_core::EwCovStat::Loglik
+                | rheon_core::EwCovStat::Shrinkage => {
                     meta.push((name.clone(), all.clone(), None, None, None));
                 }
                 rheon_core::EwCovStat::RawCov => {

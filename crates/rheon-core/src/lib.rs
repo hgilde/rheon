@@ -155,6 +155,7 @@ mod scores;
 mod scratch;
 mod seqtest;
 mod sgd;
+mod shrink;
 mod since;
 mod solve;
 mod spec_ext;
@@ -371,6 +372,7 @@ pub use scores::{
 };
 pub use seqtest::{SLOTS as SEQTEST_SLOTS, SeqTest, SeqTestCfg};
 pub use sgd::{LearningRate, Sgd, SgdCfg, SgdLoss};
+pub use shrink::{Fourth, ShrinkState, Shrinkage};
 pub use solve::{SpdFactor, quad_forms_logdet, solve_spd};
 pub use spec_ext::{
     ArchLm, DEFAULT_ARCH_LM_LAGS, MAX_WHITE_FULL_K, MAX_WHITE_SQUARES_K, SPEC_DIAG_CAP_BYTES,

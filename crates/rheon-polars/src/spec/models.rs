@@ -347,7 +347,34 @@ impl Spec {
                 max_rows_between_snapshots: _,
                 window_budget: _,
                 closed: _,
+                shrinkage,
+                shrinkage_target,
             } => {
+                // The shrinkage's own rules (an estimator's name, an
+                // intensity in [0, 1], a symmetric PSD target of `k` by `k`
+                // under a fixed one), each refused by the spec's name.
+                for e in crate::spec::shrinkage_refusals(
+                    &self.name,
+                    "ew_cov",
+                    shrinkage.as_ref(),
+                    shrinkage_target.as_deref(),
+                    self.k(),
+                    window.is_some(),
+                ) {
+                    no.refuse(e);
+                }
+                if shrinkage.is_none()
+                    && stats
+                        .as_ref()
+                        .is_some_and(|st| st.iter().any(|s| s == "shrinkage"))
+                {
+                    no.refuse(format!(
+                        "spec {:?}: \"shrinkage\" in stats needs shrinkage, but it is not set. \
+                         Set shrinkage to \"ledoit_wolf\", \"oas\" or a fixed intensity, or \
+                         leave \"shrinkage\" out of stats.",
+                        self.name
+                    ));
+                }
                 if let Some(w) = window
                     && (!w.value().is_finite() || w.value() <= 0.0)
                 {
@@ -358,7 +385,7 @@ impl Spec {
                         self.name
                     ));
                 }
-                const OK: [&str; 10] = [
+                const OK: [&str; 11] = [
                     "mean",
                     "var",
                     "std",
@@ -369,6 +396,7 @@ impl Spec {
                     "mahal",
                     "loglik",
                     "lag_corr",
+                    "shrinkage",
                 ];
                 if let Some(stats) = stats {
                     // `stats = []` stays legal: it is the accumulate-only use
@@ -834,7 +862,28 @@ impl Spec {
                 priors,
                 reg_param,
                 var_smoothing,
+                shrinkage,
+                shrinkage_target,
             } => {
+                for e in crate::spec::shrinkage_refusals(
+                    &self.name,
+                    "ew_class",
+                    shrinkage.as_ref(),
+                    shrinkage_target.as_deref(),
+                    self.k(),
+                    window.is_some(),
+                ) {
+                    no.refuse(e);
+                }
+                if shrinkage.is_some() && covariance_type.as_deref() == Some("diag") {
+                    no.refuse(format!(
+                        "spec {:?}: shrinkage needs covariance_type \"full\" or \"tied\", but \
+                         it is \"diag\": a diagonal class keeps its variances alone, which is no \
+                         matrix to shrink. Use covariance_type \"full\" or \"tied\", or leave \
+                         out shrinkage.",
+                        self.name
+                    ));
+                }
                 if let Some(w) = window
                     && (!w.value().is_finite() || w.value() <= 0.0)
                 {
