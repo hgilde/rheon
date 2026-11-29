@@ -1,23 +1,35 @@
 //! `ew_cov` and `ew_class` without shrinkage are the models they were
 //! before shrinkage existed, to the bit: every output, every `n_eff` and
 //! every state byte, over fixed seeded streams through each of their
-//! optional parts (docs/PLAN.md task 511). A hash of all of them, held to the hash `origin/main` at 13f5ffe4
-//! gave for this same file before the shrinkage landed.
+//! optional parts (docs/PLAN.md task 511).
 //!
 //! The configurations are read from JSON, which omits every field added
 //! since, so the file compiles and runs unchanged on the commit before.
 //!
-//! Two hashes. The portable one reads no libm and no faer: `Lam` decay at
-//! steps of 0 and 1 (`Decay::factor` is `lam` and 1 there by
-//! construction), normals as sums of twelve uniforms, and no statistic that
-//! factorizes; it is held on every platform. The whole one adds the
-//! half-life decay (`exp2`), Box-Muller normals (`ln`, `cos`), and the
-//! statistics read through faer's factorizations (`partial_corr`, `mahal`,
-//! the components), whose last bits follow the math library and the CPU's
-//! paths (docs/TESTING.md, "The math library's last bits"): it is held
-//! where it was measured, Linux on x86-64. `ew_class`'s scores read `ln`
-//! and `exp`, so its portable hash is of its `n_eff` and state bytes
-//! alone, and its whole one adds the posteriors.
+//! Two kinds of check. The portable digests read no libm and no faer: `Lam`
+//! decay at steps of 0 and 1 (`Decay::factor` is `lam` and 1 there by
+//! construction), normals as sums of twelve uniforms, and no statistic
+//! that factorizes; each is a hash held on every platform, the one
+//! `origin/main` gave at 13f5ffe4 before the shrinkage landed and gives at
+//! a15506fc. `ew_class`'s scores read `ln` and `exp`, so its portable hash
+//! is of its `n_eff` and state bytes alone.
+//!
+//! The whole streams add the half-life decay (`exp2`), Box-Muller normals
+//! (`ln`, `cos`), the statistics read through faer's factorizations
+//! (`partial_corr`, `mahal`, the components) and `ew_class`'s posteriors,
+//! whose last bits follow the math library and the CPU's paths
+//! (docs/TESTING.md, "The math library's last bits"), so no hash of them
+//! holds on every platform. They are held instead, on every platform, to
+//! the same build's model with a fixed shrinkage of intensity 0: every
+//! output and every `n_eff` to the bit, so the shrinkage's path, which
+//! reads the unshrunk matrix where the intensity is 0, is the path without
+//! it. Against `main` they were measured when the shrinkage landed
+//! (wave-16, 2026-11-29): this file's whole digests, built against
+//! `main` a15506fc's own `rheon-core` and against wave-16 on macOS arm64,
+//! were the same (`ew_cov` 5b59a1b5d97bccdc, `ew_class` 2dc7f86a3043d30c),
+//! where 13f5ffe4 gave a54b939a9f5dc986 and 8a279a41ccbfc98f: `main`'s own
+//! changes since (task 517) had moved them, which is why the Linux hashes
+//! taken at 13f5ffe4 no longer held.
 
 use rheon_core::{EwClass, EwClassCfg, EwCovCfg, EwCovModel, OnlineModel, State};
 
@@ -109,7 +121,6 @@ fn portable() -> Vec<(usize, String)> {
 }
 
 /// The whole configurations: each optional part of `ew_cov` at least once.
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn whole() -> Vec<(usize, String)> {
     let all = r#"["mean", "var", "std", "cov", "corr", "partial_corr", "mahal"]"#;
     vec![
@@ -162,9 +173,28 @@ fn whole() -> Vec<(usize, String)> {
     ]
 }
 
+/// A configuration's JSON with a fixed shrinkage of intensity 0 added.
+fn with_zero_shrinkage(json: &str) -> String {
+    let mut v: serde_json::Value = serde_json::from_str(json).unwrap();
+    v["shrinkage"] = serde_json::json!({"fixed": {"intensity": 0.0}});
+    v.to_string()
+}
+
+/// The hash of every output and `n_eff` over the streams, and of the state
+/// bytes too where `states`; each configuration with a fixed shrinkage of
+/// intensity 0 where `zero_shrinkage`.
 fn digest(cfgs: Vec<(usize, String)>, libm: bool) -> u64 {
+    digest_of(cfgs, libm, true, false)
+}
+
+fn digest_of(cfgs: Vec<(usize, String)>, libm: bool, states: bool, zero_shrinkage: bool) -> u64 {
     let mut h = Fnv(0xcbf2_9ce4_8422_2325);
     for (seed, (k, json)) in cfgs.into_iter().enumerate() {
+        let json = if zero_shrinkage {
+            with_zero_shrinkage(&json)
+        } else {
+            json
+        };
         let cfg: EwCovCfg = serde_json::from_str(&json).unwrap();
         let mut m = EwCovModel::new(cfg).unwrap();
         let mut g = Rng(0x9e37_79b9_7f4a_7c15 ^ (seed as u64 + 1));
@@ -195,7 +225,9 @@ fn digest(cfgs: Vec<(usize, String)>, libm: bool) -> u64 {
             h.float(step.n_eff);
             if r % 100 == 99 {
                 let state = m.state();
-                h.bytes(&rmp_serde::to_vec_named(&state).unwrap());
+                if states {
+                    h.bytes(&rmp_serde::to_vec_named(&state).unwrap());
+                }
                 // Saved and loaded halfway, as a bank would.
                 if r == 199 {
                     let bytes = rmp_serde::to_vec_named(&state).unwrap();
@@ -217,17 +249,15 @@ fn without_shrinkage_every_output_and_state_byte_is_as_before() {
     );
 }
 
-// Held only where it was measured: its libm and faer bits follow the platform,
-// so another one does not compile it. An ignored test would not do: the full
-// tier passes `--include-ignored` and would run it there, and fail. The
-// portable digest above runs everywhere.
+/// The whole streams, every output and `n_eff`, against the same build's
+/// model with a fixed shrinkage of intensity 0 (the module docs say why
+/// not a hash).
 #[test]
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-fn without_shrinkage_every_factorized_output_is_as_before() {
+fn without_shrinkage_every_factorized_output_is_the_zero_shrinkage_models() {
     assert_eq!(
-        format!("{:016x}", digest(whole(), true)),
-        "3c332a8fc97cddc6",
-        "ew_cov without shrinkage moved"
+        digest_of(whole(), true, false, false),
+        digest_of(whole(), true, false, true),
+        "ew_cov without shrinkage is not its model at a shrinkage of 0"
     );
 }
 
@@ -247,8 +277,18 @@ fn classifiers() -> Vec<String> {
 }
 
 fn classifier_digest(libm: bool) -> u64 {
+    classifier_digest_of(libm, true, false)
+}
+
+fn classifier_digest_of(libm: bool, states: bool, zero_shrinkage: bool) -> u64 {
     let mut h = Fnv(0xcbf2_9ce4_8422_2325);
     for (seed, json) in classifiers().into_iter().enumerate() {
+        // A diagonal class has no matrix to shrink, and refuses one.
+        let json = if zero_shrinkage && !json.contains("\"diag\"") {
+            with_zero_shrinkage(&json)
+        } else {
+            json
+        };
         let cfg: EwClassCfg = serde_json::from_str(&json).unwrap();
         let mut m = EwClass::new(cfg).unwrap();
         let mut g = Rng(0x51_7cc1_b727_220a ^ (seed as u64 + 1));
@@ -280,7 +320,9 @@ fn classifier_digest(libm: bool) -> u64 {
             h.float(step.n_eff);
             if r % 100 == 99 {
                 let state = m.state();
-                h.bytes(&rmp_serde::to_vec_named(&state).unwrap());
+                if states {
+                    h.bytes(&rmp_serde::to_vec_named(&state).unwrap());
+                }
                 if r == 199 {
                     let bytes = rmp_serde::to_vec_named(&state).unwrap();
                     let back: State = rmp_serde::from_slice(&bytes).unwrap();
@@ -301,13 +343,14 @@ fn without_shrinkage_every_classifier_state_byte_is_as_before() {
     );
 }
 
-// Held only where it was measured (Linux x86-64), as the ew_cov one above.
+/// `ew_class`'s whole streams, its posteriors and `n_eff`, against the same
+/// build's model with a fixed shrinkage of intensity 0, as `ew_cov`'s: the
+/// full and tied shapes, the diagonal one taking none.
 #[test]
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-fn without_shrinkage_every_classifier_output_is_as_before() {
+fn without_shrinkage_every_classifier_output_is_the_zero_shrinkage_models() {
     assert_eq!(
-        format!("{:016x}", classifier_digest(true)),
-        "9a95ecef92176e3c",
-        "ew_class without shrinkage moved"
+        classifier_digest_of(true, false, false),
+        classifier_digest_of(true, false, true),
+        "ew_class without shrinkage is not its model at a shrinkage of 0"
     );
 }
