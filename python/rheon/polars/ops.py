@@ -2918,8 +2918,10 @@ def ewm_profile(
         bytes (104 for a quantile), and a quantile's sketches 8 bytes a
         sketch bucket. The harmonic form's fit holds ``8 · (p(p + 1)/2 + 2p
         + 3)`` bytes, ``p = 2 · harmonics + 1`` (224 at two harmonics), and
-        under a ``window_size`` each row in the window adds that and 40 more
-        (264 at two harmonics), its share of the Grams the window keeps. The
+        ``8 · p(p + 1)/2`` more for a variance or a standard deviation (344
+        at two harmonics); under a ``window_size`` each row in the window
+        adds the fit's bytes and 40 more (264, and 384 for a variance, at two
+        harmonics), its share of the Grams the window keeps. The
         run warns once, as a :class:`~rheon.RheonWarning`, when a row takes
         a group past half of the cap, and refuses the row that would take it
         past the cap, naming the row.
@@ -2933,8 +2935,8 @@ def ewm_profile(
     row's weight fills the phase. The harmonic form is null where its rows
     are fewer than ``min_samples``, where they do not pin the curve down
     (fewer distinct phases than its terms, or as good as), and, for a
-    variance, where the fit of ``x²`` falls below the square of the fit of
-    ``x``.
+    variance, where the fit has no freedom left at the phase (below) or
+    where the fit of ``x²`` falls below the square of the fit of ``x``.
 
     .. rubric:: Raises
 
@@ -3016,8 +3018,16 @@ def ewm_profile(
     bin's are, ``φ`` the phase as a share of the period: with the basis
     ``z(φ)``, the Gram ``G = Σ w d z zᵀ`` and ``r = Σ w d z x``, the mean
     profile is ``z(φ)ᵀ G⁻¹ r``, and the variance the fit of ``x²`` less the
-    square of the fit of ``x``. The oracle is statsmodels' ``WLS`` on the
-    same basis.
+    square of the fit of ``x``. With ``G₂ = Σ (w d)² z zᵀ``, the share of
+    the rows' noise variance the variance keeps at ``φ`` is ``c(φ) = 1 −
+    z(φ)ᵀ G⁻¹ G₂ G⁻¹ z(φ)``: under rows of equal noise ``σ²`` the variance
+    is ``c(φ) σ²`` on average. Where the fit passes through the rows that
+    weigh at ``φ`` (as many rows as terms, or a phase held by one row while
+    the others have decayed away) ``c(φ)`` is 0 and the variance is 0
+    whatever the noise, its sign rounding's, so it is null where ``c(φ)``
+    is at most ``1e-12``. On the indicator basis of a bin ``c`` is ``(V1² −
+    V2) / V1²``, the bin's own rule. The oracle is statsmodels' ``WLS`` on
+    the same basis.
 
     **A window** keeps each phase's rows in two stacks, the oldest with the
     moments of the rows newer than it, so a row leaves by dropping its own,

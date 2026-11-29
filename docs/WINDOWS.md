@@ -556,7 +556,9 @@ keeps only its rows inside the window, in two stacks, so a row leaves
 without a subtraction, as it leaves `rp.ops.ewm_mean`'s window. The harmonic
 form is null where its rows do not pin the curve down (fewer distinct
 phases than its `2 · harmonics + 1` terms), and its variance where the fit
-of `x²` falls below the square of the fit of `x`.
+of `x²` falls below the square of the fit of `x`, or where the fit passes
+through the rows that weigh at the row's phase: there the variance is 0
+whatever the noise, as a bin one row's weight fills has none.
 
 **A group's state holds its phases, bounded by the period's shape and the
 window, never by the stream's length**, and held to `max_state_bytes`:

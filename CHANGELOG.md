@@ -31,6 +31,26 @@ model that only the new build has is listed as an addition and passes.
 
 ### Changed
 
+- **`rp.ops.ewm_profile`'s harmonic variance is null where the fit has no
+  freedom left at the row's phase** (PLAN 584-tr; the trade-off review of
+  2026-11-29, item 4). With as many rows as terms, or with a phase held by
+  one row while the others' weight has decayed away, the fit passes through
+  the rows that weigh at the phase, and the variance there is 0 whatever the
+  noise: rounding decided between a read of about `1e-19` and a null, and
+  13 of 40 reads of a state fixture's stream differed between macOS and
+  Windows. The fit keeps `G₂ = Σ (w d)² z zᵀ` beside its Gram, and the
+  variance and standard deviation are null where `c(φ) = 1 − zᵀ G⁻¹ G₂ G⁻¹
+  z`, the share of the rows' noise variance the variance keeps (its mean
+  is `c(φ) σ²` under rows of equal noise: 0.6266 against `c = 0.6270` over
+  20,000 draws), is at most `1e-12`. On a bin's indicator basis `c` is
+  `(V1² − V2) / V1²`, so this is the bucket form's rule that a bin one row's
+  weight fills reads no variance. A rule on the row count reads two of the
+  review's four cases: four rows a third of the period apart, read at a
+  phase one of them holds, and a fourth row of weight `1e-30`, whose read
+  was `5.6e-16`. A mean, and the bucket form, do not move. Moves: an
+  `ewm_profile` variance or standard deviation with `harmonics`, null at a
+  phase whose fit has no freedom (none was in a release).
+
 - **The names added since 2.0.0 follow one grammar** (PLAN 589; the user,
   2026-11-29). None of them was in a release, so none is read under its old
   name. Parameters: `ops.invert`'s `xtol`/`rtol` are `abs_tol`/`rel_tol`
@@ -867,7 +887,8 @@ model that only the new build has is listed as an addition and passes.
   Welford mean and variance per phase, or `ewm_quantile`'s sketch for a
   quantile; `harmonics=` fits a Fourier series of `x` and `x²` by EW least
   squares, its variance the fit of `x²` less the fit of `x` squared,
-  withheld where negative or where the rows do not pin the curve down.
+  withheld where negative, where the rows do not pin the curve down, or
+  where the fit has no freedom left at the phase (the entry above).
   The harmonic fit keeps its moments about the rows' weighted mean, which
   each row moves by Welford's step: of a level near 100 that moves by
   `1e-3` about its curve, moments of `x` itself kept six of the variance's
@@ -875,7 +896,8 @@ model that only the new build has is listed as an addition and passes.
   Server 2022's `exp2`, one ulp from Apple's in a decay, moved a state
   fixture's variance by as much; about the mean it is within 1.6e-15 of a
   fit on the level removed exactly. The shift is one number more in a
-  Gram, so the fit holds `8 (p(p + 1)/2 + 2p + 3)` bytes.
+  Gram, so the fit holds `8 (p(p + 1)/2 + 2p + 3)` bytes, and a variance's
+  `8 p(p + 1)/2` more for `G₂`.
   Each phase decays by the clock's age; `window_size` keeps each phase's
   rows in two stacks, so a row leaves without a subtraction. A phase is
   read once it holds `min_samples` rows. `closed="right"` by default, as
@@ -3387,6 +3409,27 @@ model that only the new build has is listed as an addition and passes.
   416 specs, against 1,296 of 74. Against 2.0.0 every field is identical.
 
 ### Performance
+
+- **`rp.ops.ewm_profile`'s harmonic variance keeps a second Gram** for
+  its residual freedom (the entry in Changed), `p(p + 1)/2` numbers more a
+  Gram, held in the vector of the first so a decay and a merge move both
+  at once: one harmonic 120 to 168 bytes a group and 160 to 208 a row in a
+  window, three harmonics 360 to 584 and 400 to 624, so a window under the
+  same `max_state_bytes` holds 23% fewer rows at one harmonic and 36% at
+  three. A mean keeps none. Measured on macOS arm64 (release, `winbench`
+  with `WB_OPSET=profile`: a datetime clock with exponential steps of mean
+  0.5 s, a period of 600 s, a half-life of 5 s, 200,000 rows; instructions
+  retired from the difference of runs of one and three passes):
+  a variance at one harmonic 22,526 to 22,309 a row (0.99), in a window of
+  300 s 25,890 to 26,580 (1.03), at three harmonics 26,887 to 28,324
+  (1.05), in a window of 60 s 31,789 to 33,974 (1.07), a standard
+  deviation over 100 groups 21,684 to 21,994 (1.01); a mean 20,598 to
+  19,854 and 24,634 to 24,452 in a window (layout). Time, four
+  alternations, median of the best of five runs, load 12 to 15: 769 to 761
+  ns a row at one harmonic (0.99), 958 to 971 in a window (1.01), 1,028 to
+  1,090 at three harmonics (1.06). The same numbers in a vector of their
+  own cost 1.18 to 1.24 times the instructions, from the vector's
+  allocation at each decay and merge.
 
 - **A grouped bank takes a group's last row with each empty output field
   tested inline.** The bank keeps the last row each group learned from,
