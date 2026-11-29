@@ -1795,7 +1795,7 @@ fn every_layout_a_schema_moved_is_written_by_a_fixture() {
     if regenerating() {
         return;
     }
-    const FORMS: [(&str, &[&str]); 280] = [
+    const FORMS: [(&str, &[&str]); 281] = [
         // PLAN 569, at schema 72: `ftrl`'s scaler and warm-up under
         // `standardize`, past the warm-up's count and inside it.
         ("ftrl_standardized", &["model", "Ftrl", "scaler", "m"]),
@@ -2501,7 +2501,8 @@ fn every_layout_a_schema_moved_is_written_by_a_fixture() {
             &["model", "Sarima", "est", "1", "buf", "w"],
         ),
         // `gmm` (task 506): its started components, and before the start
-        // its buffer and the last try's fit.
+        // its buffer and the last try's fits with `K` and `K − 1`
+        // components (584).
         ("gmm", &["model", "Gmm", "comps", "Full", "0", "w_sum"]),
         (
             "gmm_spherical",
@@ -2517,6 +2518,7 @@ fn every_layout_a_schema_moved_is_written_by_a_fixture() {
         ),
         ("gmm_buffer", &["model", "Gmm", "buf_w"]),
         ("gmm_buffer", &["model", "Gmm", "last_fit"]),
+        ("gmm_buffer", &["model", "Gmm", "last_fewer"]),
     ];
     // Capped Hoeffding tree fixtures hold at least one cap-deactivated leaf.
     {

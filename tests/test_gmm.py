@@ -210,19 +210,47 @@ def test_each_row_is_the_weighted_em_step_under_decay_written_out(kind: str):
 SEEDS = range(50)
 #: The worst over the 50 seeds of each type's largest difference from
 #: ``GaussianMixture``'s fit of the same 4,000 rows, measured at f192cceb
-#: and rounded up by about a third: a weight, a mean coordinate and a
-#: covariance entry. ``full``'s is one seed's (11): its start, at 16 rows,
-#: gave the narrow component a variance of 0.04 along ``a``, the wide one
-#: took the narrow one's far rows, and one pass of 4,000 rows at no decay
-#: leaves its mean 0.15 and a covariance entry 0.78 off scikit-learn's,
-#: whose fit scores higher (a mean log-density of -3.093 against -3.141).
-#: Every other seed of every type is within 0.01 of a covariance entry.
+#: (``full``'s at its start's held-out test) and rounded up by about a
+#: third: a weight, a mean coordinate and a covariance entry. ``full``'s
+#: band was once one seed's (11): its start, at 16 rows, gave the narrow
+#: component a variance of 0.04 along ``a``, the wide one took the narrow
+#: one's far rows, and with no decay those rows stayed in its sums at
+#: ``1/n`` each, a covariance entry 0.78 off at 4,000 rows. The start now
+#: also asks the last try's fits with two components and with one to be
+#: told apart on the rows neither saw, which that 16-row start's were not
+#: (``test_seed_11s_start_waits_for_the_held_out_rows``); it starts at 128
+#: rows, within 0.0015 of scikit-learn's fit.
 BANDS = {
-    "full": (0.023, 0.2, 1.0),
+    "full": (0.0003, 0.0021, 0.0076),
     "diag": (0.0003, 0.0019, 0.009),
     "spherical": (0.0003, 0.0023, 0.0066),
     "tied": (0.0003, 0.0029, 0.0023),
 }
+
+
+def test_seed_11s_start_waits_for_the_held_out_rows():
+    """Seed 11 of ``full``, two clusters six standard deviations apart: on
+    16 rows (11 parameters) the fit with two components beats one by BIC
+    with a component pinned to a few rows, and started there it left a
+    covariance entry 0.78 off scikit-learn's after 4,000 rows. The last
+    try's two fits, scored on the rows neither saw, do not tell the
+    components apart, so the start waits, as not separated, and the fit it
+    takes later ends within a band of scikit-learn's that every other seed
+    meets."""
+    x = sk_pair(4000, 11)
+    spec = rp.spec.gmm(
+        "g", features=["a", "b"], n_components=2, covariance_type="full", half_life=INF
+    )
+    out = rp.ModelBank([spec]).fit_predict(pl.DataFrame(x, schema=["a", "b"]))["g"]
+    out = out.struct.unnest()
+    start = int(out["cluster"].is_not_null().arg_true()[0])
+    assert start > 16
+    assert out["withheld_reason"][16] == "not_separated"
+    w, m, c = ours(x, "full")
+    tw, tm, tc = theirs(x, "full")
+    a, b = np.argsort(m[:, 0]), np.argsort(tm[:, 0])
+    gaps = [np.abs(w[a] - tw[b]).max(), np.abs(m[a] - tm[b]).max(), np.abs(c[a] - tc[b]).max()]
+    assert (np.array(gaps) <= BANDS["full"]).all(), gaps
 
 
 @pytest.mark.extended(reason="50 seeds of 4,000 rows, a scikit-learn fit each, four types")

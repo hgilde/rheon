@@ -35,7 +35,15 @@
 //!    before `reg_covar` stays positive definite less `reg_covar · I`;
 //! 2. `K` components are told apart: the fit with `K` beats the fit with
 //!    `K − 1` by BIC by at least `delta_bic` (10 by default, Kass and
-//!    Raftery's "very strong" evidence);
+//!    Raftery's "very strong" evidence), and out of sample too: the last
+//!    try's two fits, scored on the rows added since, which neither saw,
+//!    give `2 n' (ℓ̄_K − ℓ̄_{K−1}) ≥ delta_bic` (`ℓ̄` a fit's weighted mean
+//!    log-density on those rows, `n'` their Kish size): twice a
+//!    prequential log Bayes factor, on BIC's own scale. BIC is asymptotic
+//!    in `n / p`; a buffer of half again as many rows as parameters can
+//!    pass it with a component pinned to a few rows, a likelihood
+//!    singularity BIC rewards, while the held-out score is valid at any
+//!    count of rows and blind to that singularity;
 //! 3. the fit has stopped moving: the rows added since the last try score,
 //!    under the new fit, at most `3 p / n` above their score under the last
 //!    try's (`p` the free parameters, `n` the buffer's Kish size). At a
@@ -237,7 +245,8 @@ pub enum GmmWait {
     /// A component of the last try held too little weight to identify it,
     /// or its covariance needed the floor to stay positive definite.
     NotIdentified,
-    /// `K` components did not beat `K − 1` by `delta_bic`.
+    /// `K` components did not beat `K − 1` by `delta_bic`, by BIC on the
+    /// buffer or out of sample on the rows since the last try.
     NotSeparated,
     /// The fit moved more than its optimism between the last two tries.
     Moving,
@@ -413,8 +422,12 @@ pub struct Gmm {
     buf_w: Vec<f64>,
     /// The buffer's length at which the next start is tried.
     next_try: usize,
-    /// The last try's fit and the buffer's length then, for condition 3.
+    /// The last try's fit and the buffer's length then, for conditions 2
+    /// and 3.
     last_fit: Option<(Fit, usize)>,
+    /// The last try's fit with `K − 1` components, for condition 2; `None`
+    /// where it gave none (or `K` is 1).
+    last_fewer: Option<Fit>,
     wait: GmmWait,
     /// The weight of the rows learned, by the shared recursion
     /// `n ← λ n + w` (hard rule 8).
@@ -433,6 +446,7 @@ impl Gmm {
             buf_w: Vec::new(),
             next_try: 1,
             last_fit: None,
+            last_fewer: None,
             wait: GmmWait::WarmUp,
             n: 0.0,
         })
@@ -645,6 +659,7 @@ impl Gmm {
             self.buf_w.clear();
             self.next_try = 1;
             self.last_fit = None;
+            self.last_fewer = None;
             self.wait = GmmWait::WarmUp;
             self.n = 0.0;
             return self.learn_read(x, w, 1.0, None);
@@ -679,6 +694,7 @@ impl Gmm {
         let cfg = &self.cfg;
         let (k, kk) = (cfg.n_features, cfg.n_components);
         let previous = self.last_fit.take();
+        let previous_fewer = self.last_fewer.take();
         let warm = previous.as_ref().map(|(f, _)| f);
         let fit = best_fit(cfg, &self.buf_x, &self.buf_w, kk, warm);
         let n = self.buf_w.len();
@@ -687,16 +703,20 @@ impl Gmm {
             return;
         };
         self.last_fit = Some((fit.clone(), n));
-        let kish = kish(&self.buf_w);
+        // `K − 1` components' fit, kept for the next try's held-out test.
+        let fewer = (kk > 1)
+            .then(|| best_fit(cfg, &self.buf_x, &self.buf_w, kk - 1, None))
+            .flatten();
+        self.last_fewer = fewer.clone();
+        let size = kish(&self.buf_w);
         if !identified(cfg, &fit) {
             self.wait = GmmWait::NotIdentified;
             return;
         }
         if kk > 1 {
-            let fewer = best_fit(cfg, &self.buf_x, &self.buf_w, kk - 1, None);
             let bic = |f: &Fit, c: usize| {
                 let p = (c - 1) + c * k + cfg.covariance.params(k, c);
-                -2.0 * kish * mean_loglik(cfg, f, &self.buf_x, &self.buf_w) + p as f64 * kish.ln()
+                -2.0 * size * mean_loglik(cfg, f, &self.buf_x, &self.buf_w) + p as f64 * size.ln()
             };
             let separated = fewer.is_none_or(|f| bic(&f, kk - 1) - bic(&fit, kk) >= cfg.delta_bic);
             if !separated {
@@ -709,8 +729,18 @@ impl Gmm {
             return;
         };
         let (new_x, new_w) = (&self.buf_x[at * k..], &self.buf_w[at..]);
-        let gain = mean_loglik(cfg, &fit, new_x, new_w) - mean_loglik(cfg, &prev, new_x, new_w);
-        if !(gain <= 3.0 * cfg.params() as f64 / kish) {
+        let held_out = mean_loglik(cfg, &prev, new_x, new_w);
+        // Condition 2 out of sample: the last try's two fits on the rows
+        // neither saw, as a log Bayes factor on `delta_bic`'s scale.
+        if let Some(prev_fewer) = previous_fewer.as_ref().filter(|_| kk > 1) {
+            let margin = kish(new_w) * (held_out - mean_loglik(cfg, prev_fewer, new_x, new_w));
+            if !(2.0 * margin >= cfg.delta_bic) {
+                self.wait = GmmWait::NotSeparated;
+                return;
+            }
+        }
+        let gain = mean_loglik(cfg, &fit, new_x, new_w) - held_out;
+        if !(gain <= 3.0 * cfg.params() as f64 / size) {
             self.wait = GmmWait::Moving;
             return;
         }
@@ -800,6 +830,7 @@ impl Gmm {
         self.buf_x = Vec::new();
         self.buf_w = Vec::new();
         self.last_fit = None;
+        self.last_fewer = None;
     }
 }
 
@@ -1211,7 +1242,30 @@ impl Gmm {
                     && total.has_shape(k)
             }
         };
+        // The last try's fits are scored on the rows since, so each holds
+        // its components' numbers and the rows it saw are in the buffer.
+        let fit = |f: &Fit, c: usize| {
+            let covs = match self.cfg.covariance {
+                GmmCovariance::Full => c * k * k,
+                GmmCovariance::Diag => c * k,
+                GmmCovariance::Spherical => c,
+                GmmCovariance::Tied => k * k,
+            };
+            [f.weights.len(), f.mass.len(), f.eff.len()] == [c; 3]
+                && f.means.len() == c * k
+                && f.covs.len() == covs
+        };
+        let last = self
+            .last_fit
+            .as_ref()
+            .is_none_or(|(f, at)| fit(f, kk) && *at <= self.buf_w.len());
+        let fewer = self
+            .last_fewer
+            .as_ref()
+            .is_none_or(|f| kk > 1 && fit(f, kk - 1));
         comps
+            && last
+            && fewer
             && self.buf_x.len() == self.buf_w.len() * k
             && (self.comps.is_none() || self.buf_w.is_empty())
             && self.n.is_finite()

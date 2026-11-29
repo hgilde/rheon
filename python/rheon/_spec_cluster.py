@@ -591,7 +591,16 @@ def gmm(
        ratio of a mixture against one fewer component is not chi-squared,
        as the smaller model sits on the boundary of the larger, while BIC
        picks the number of components consistently. So a stream with fewer
-       clusters than ``n_components`` never starts;
+       clusters than ``n_components`` never starts. BIC is asymptotic in
+       the rows over the parameters, and a buffer of half again as many
+       rows as parameters can pass it with a component pinned to a few
+       rows, a singularity of the likelihood that BIC rewards. So the two
+       fits must also be told apart out of sample: the last try's fits
+       with ``n_components`` and with one fewer, scored on the rows added
+       since, which neither saw, must differ by ``delta_bic / 2`` in log
+       density summed over those rows (at their Kish size), twice which is
+       a prequential log Bayes factor on BIC's own scale, valid at any count
+       of rows;
     3. the fit has stopped moving: the rows added since the last try score
        under the new fit at most ``3 p / n`` above their score under the
        last try's, for ``p`` free parameters and a buffer of Kish size
@@ -610,7 +619,10 @@ def gmm(
     Measured on two clusters 5 apart at unit spread, the start came at
     128 rows; one component on stationary rows started at 32.
 
-    **Forgetting.** Under a decay each component forgets at the same rate,
+    **Forgetting.** Under ``half_life=inf`` every row stays in the sums at
+    weight ``1/n``, so a row assigned to the wrong component early leaves
+    an error that fades as ``1/n``. Under a decay each component forgets at
+    the same rate,
     so a cluster that stops getting rows loses weight and its ``π_j`` falls
     toward 0; it is still scored, and takes rows again if they return near
     it. A history decayed below the smallest normal double is forgotten:

@@ -5433,8 +5433,9 @@ C'_j  = (λW_j / W'_j)(C_j + (w r_j / W'_j)(x − μ_j)(x − μ_j)ᵀ)
 
 Until it starts, the model buffers its rows and fits batch EM to them each
 time the buffer doubles. It starts once every component is identified, the
-fit beats one fewer component by `delta_bic`, and the fit has stopped moving
-between tries; the docstring's Notes give each condition, under *The start*.
+fit beats one fewer component by `delta_bic`, in sample by BIC and on the rows
+the last try's fits did not see, and the fit has stopped moving between tries;
+the docstring's Notes give each condition, under *The start*.
 
 #### Example
 

@@ -1543,6 +1543,27 @@ model that only the new build has is listed as an addition and passes.
 
 ### Fixed
 
+- **`gmm`'s start also tells its components apart on rows its fits did not
+  see** (PLAN 584; review 2026-11-29, §5). BIC and the convergence rule are
+  asymptotic in rows over parameters; at 16 rows a two-component `full` fit
+  (11 parameters) passed BIC by 16.6 with a component variance of 0.025. On
+  seed 11 of the scikit-learn comparison that start let about 70 rows of the
+  far cluster into the wide component's sums, where under `half_life=inf`
+  they stay at `1/n` each: after 4,000 rows a covariance entry was 0.78 off
+  scikit-learn's fit and the mean log-density −3.141 against −3.093, a point
+  one pass of batch EM leaves at once. Condition 2 now also asks the last
+  try's fits with `K` and `K − 1` components, scored on the rows added since,
+  to differ by `delta_bic / 2` in summed log density (at the rows' Kish
+  size): a prequential log Bayes factor on BIC's scale, valid at any count of
+  rows. The `K − 1` fit is kept in the state until the next try (`gmm`'s
+  layout within unreleased schema 72; fixtures regenerated). Seed 11 now
+  starts at 128 rows and ends within 0.0015 of scikit-learn's covariance;
+  over 50 seeds `full`'s worst covariance gap is 0.0057 (0.0094 over the 49
+  others before), so its band in the test is back at the other types' size,
+  `(0.0003, 0.0021, 0.0076)` from `(0.023, 0.2, 1.0)`. Starts move one or
+  more doublings later on 18 of 50 seeds of `full`, 6 of `diag`, 2 of
+  `spherical` and 19 of `tied`; no type's worst gap grew. Moves: `gmm.*`.
+
 - **`garch`'s Euclidean fallback projection stops each parameter on its own
   scale** (PLAN 584; review 2026-11-29, §6). Dykstra's sweeps stopped when no
   coordinate moved by `1e-14` of the point's *largest* coordinate. `ω` is a

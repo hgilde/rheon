@@ -129,6 +129,57 @@ fn one_cluster_asked_for_two_never_starts() {
     assert_eq!(g.wait(), Some(GmmWait::NotSeparated));
 }
 
+/// Condition 2 out of sample, on both sides of its bound: the try that
+/// starts a separated pair, replayed with `delta_bic` just above and just
+/// below twice the held-out margin of the last try's two fits on the rows
+/// since. Above it the start is deferred as not separated, though the
+/// in-sample BIC passes it by more; below it the start is taken.
+#[test]
+fn the_held_out_margin_defers_a_start_below_delta_bic_and_takes_one_above() {
+    let rows = stream(4000, 2, 1);
+    let mut g = Gmm::new(GmmCfg::new(2, 2, GmmCovariance::Full)).unwrap();
+    let at = rows
+        .iter()
+        .position(|x| {
+            g.learn(x, 1.0, 1.0);
+            g.started()
+        })
+        .expect("a separated pair starts");
+    // The state before the starting row: the last try's two fits, and the
+    // buffer they are scored on with that row added.
+    let mut before = Gmm::new(GmmCfg::new(2, 2, GmmCovariance::Full)).unwrap();
+    feed(&mut before, &rows[..at], 1.0);
+    let (prev, seen) = before.last_fit.clone().expect("a last try");
+    let fewer = before.last_fewer.clone().expect("a last fit of one component");
+    let mut xs = before.buf_x.clone();
+    xs.extend_from_slice(&rows[at]);
+    let mut ws = before.buf_w.clone();
+    ws.push(1.0);
+    let cfg = before.cfg.clone();
+    let (new_x, new_w) = (&xs[seen * 2..], &ws[seen..]);
+    let margin = kish(new_w)
+        * (mean_loglik(&cfg, &prev, new_x, new_w) - mean_loglik(&cfg, &fewer, new_x, new_w));
+    assert!(margin > 0.0 && margin.is_finite(), "{margin}");
+    // The in-sample BIC's margin on the whole buffer passes either bound.
+    let fit = best_fit(&cfg, &xs, &ws, 2, Some(&prev)).unwrap();
+    let one = best_fit(&cfg, &xs, &ws, 1, None).unwrap();
+    let n = kish(&ws);
+    let bic = |f: &Fit, c: usize| {
+        let p = (c - 1) + c * 2 + cfg.covariance.params(2, c);
+        -2.0 * n * mean_loglik(&cfg, f, &xs, &ws) + p as f64 * n.ln()
+    };
+    assert!(bic(&one, 1) - bic(&fit, 2) > 2.0 * margin * 1.01);
+    for (scale, starts) in [(1.0 + 1e-9, false), (1.0 - 1e-9, true)] {
+        let mut g = before.clone();
+        g.cfg.delta_bic = 2.0 * margin * scale;
+        g.learn(&rows[at], 1.0, 1.0);
+        assert_eq!(g.started(), starts, "{scale}");
+        if !starts {
+            assert_eq!(g.wait(), Some(GmmWait::NotSeparated));
+        }
+    }
+}
+
 #[test]
 fn one_component_starts_once_its_fit_stops_moving() {
     let mut g = Gmm::new(GmmCfg::new(2, 1, GmmCovariance::Diag)).unwrap();
