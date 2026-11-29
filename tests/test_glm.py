@@ -166,10 +166,15 @@ def test_the_canonical_links_fit():
 
 def test_the_refit_budget_gives_the_later_groups_up():
     """Each group reserves its buffers when it first appears; past the
-    budget a group keeps the one-pass fit, and the summary counts it."""
-    df = pl.concat([counts(300, seed=g).with_columns(g=pl.lit(f"g{g}")) for g in range(4)]).sort(
-        "g", maintain_order=True
-    )
+    budget a group keeps the one-pass fit, and the summary counts it. The
+    groups' rows interleave, so every group arrives before any refit has
+    run and returned its reservation."""
+    df = pl.concat(
+        [
+            counts(300, seed=g).with_columns(g=pl.lit(f"g{g}"), i=pl.int_range(pl.len()))
+            for g in range(4)
+        ]
+    ).sort("i", maintain_order=True)
     # 3 features, 200 rows: 200 * 5 * 8 = 8,000 bytes a group.
     s = spec(group="g", refit_rows=200, refit_budget=2.5 * 8000 / 2**20)
     bank = rp.ModelBank([s])
@@ -183,6 +188,39 @@ def test_the_refit_budget_gives_the_later_groups_up():
     s = spec(group="g", refit_span=50.0, refit_budget=2.5 * 8000 / 2**20, max_state_bytes=8000)
     with pytest.warns(rp.ReadinessWarning, match="or lower max_state_bytes, the bytes each"):
         rp.ModelBank([s]).fit(df)
+
+
+def test_a_refit_that_has_run_returns_its_reservation():
+    """PLAN 584-tr (review item 2b (i)): a refit that has run holds no row,
+    so its group's reservation goes back to the budget on the row it ran.
+    Under a budget of one group's default adaptive refit, a group arriving
+    after the first one's refit ran refits too, and one arriving while it
+    waits gives its refit up; at any chunking and across a save."""
+    k = counts(6500, seed=1)
+    n = k.height
+    groups = ["a"] * 3000 + ["b"] * 3000 + ["c"] * 500
+    groups[5] = "early"  # arrives while a's refit waits
+    df = k.with_columns(g=pl.Series(groups))
+    # The adaptive refit reserves what max_state_bytes holds: 6,553 rows of
+    # 5 numbers, 262,120 bytes, so 1.5 times 256 KiB holds one group.
+    s = spec(group="g", refit_budget=1.5 * 262144 / 2**20)
+    bank = rp.ModelBank([s])
+    with pytest.warns(rp.ReadinessWarning, match='at group "early"'):
+        whole = bank.fit_predict(df)
+    given = dict(bank.summary().select("group", "refit_given_up").iter_rows())
+    assert given == {"a": 0, "early": 1, "b": 0, "c": 0}, given
+    for chunk in (7, 997, 3001):
+        b = rp.ModelBank([s])
+        with pytest.warns(rp.ReadinessWarning):
+            got = pl.concat([b.fit_predict(df.slice(i, chunk)) for i in range(0, n, chunk)])
+        assert numbers(got).equals(numbers(whole)), chunk
+    for cut in (2000, 3001, 6001):
+        a = rp.ModelBank([s])
+        with pytest.warns(rp.ReadinessWarning):
+            head = a.fit_predict(df.slice(0, cut))
+        b = rp.ModelBank.load_bytes(a.save_bytes())
+        got = pl.concat([head, b.fit_predict(df.slice(cut))])
+        assert numbers(got).equals(numbers(whole)), cut
 
 
 def test_a_refit_past_the_groups_cap_is_refused_at_the_call():

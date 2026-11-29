@@ -1130,6 +1130,22 @@ pub struct Stream {
     /// Stale rows skipped under `on_step_back = "skip"` in the current chunk
     /// (transient; drained into a single per-spec summary notice at chunk end).
     skipped_step_back_chunk: u64,
+    /// How the bank follows this group's refit reservation through a chunk
+    /// (transient, set by the bank before each chunk's run).
+    pub(crate) refit_watch: RefitWatch,
+}
+
+/// How the bank follows a group's refit reservation through one chunk, for
+/// a spec whose reservations are returned as each group's refit runs
+/// (`bank::refit_release`): whether to say when the refit finished, and
+/// whether to find the row it finished on, by running the group a row at a
+/// time while it waits. Not state.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct RefitWatch {
+    /// Say whether the group's refit finished in this chunk.
+    pub track: bool,
+    /// And on which row: one row a run until it has.
+    pub exact: bool,
 }
 
 /// Which bounded-state subsystem hit `max_state_bytes` on a row.
@@ -1246,6 +1262,14 @@ impl Stream {
     pub fn refit_give_up(&mut self) {
         self.persisted.refit_over_budget = true;
         self.models.iter_mut().for_each(|(_, m)| m.refit_give_up());
+    }
+
+    /// Whether a refit of this group's still holds its rows: begun and
+    /// neither run nor given up, in some model instance.
+    pub fn refit_pending(&self) -> bool {
+        self.models
+            .iter()
+            .any(|(_, m)| m.refit_status().iter().any(|s| !s.done))
     }
 
     /// Whether the bank gave this group's refits up past the budget.
@@ -1749,6 +1773,7 @@ impl Stream {
             check_cfgs,
             group_hash,
             skipped_step_back_chunk: 0,
+            refit_watch: RefitWatch::default(),
         })
         .inspect(|stream| {
             // The bank replays only the rings of a spec that says it keeps

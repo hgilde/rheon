@@ -1530,6 +1530,30 @@ model that only the new build has is listed as an addition and passes.
 
 ### Fixed
 
+- **A refit that has run returns its group's reservation against
+  `refit_budget`** (PLAN 584-tr, review item 2b (i)). Each new group of
+  `huber`, `quantile`, `sgd(loss="huber")`, `marginal`'s bins, `glm` and
+  `expectile` reserves the most its refit buffers can hold, and kept it for
+  the bank's life, though the buffers are freed when the refit runs: once
+  the first `budget / reservation` groups had arrived, every later group
+  gave its refit up, however long ago the first ones finished (under
+  `glm`'s default adaptive refit, about 1,280 groups in 320 MiB). The
+  reservation now goes back on the row the refit runs, and a new group is
+  admitted when, at its first row, the reservations of the refits still
+  waiting leave room for its own, so the budget bounds the buffers held at
+  once. Which groups refit still depends on the rows alone: a new group
+  that the budget cannot take without a reservation its own chunk returns
+  waits until the groups before it have run their rows, the ones whose
+  refits are in doubt a row at a time, so a chunk of 1 row and one of the
+  whole stream admit the same groups. Where a spec can start a group's
+  model over (`restart_after_step_back`, `session_gap="reset"`,
+  `group_close="session"`, `drift_action="reset"`), whose rebuilt model
+  refits again, each reservation is kept for the bank's life, as before. A
+  state of schema 71 or earlier loads with the reservations of its
+  waiting refits. Only a bank whose budget binds moves: a group arriving
+  after another's refit has run now refits where it gave its refit up.
+  Moves: `huber.*`, `quantile.*`, `sgd.*`, `marginal.*`, `glm.*`,
+  `expectile.*`.
 - **`seqtest(a=, b=)` refuses a comparison that would count a trial before
   its label is released** (PLAN 584-tr, review item 7). A side under an
   `embargo` or a `label_clock` writes its residual on the row it scores,
