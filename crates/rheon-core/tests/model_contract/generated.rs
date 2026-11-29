@@ -1961,6 +1961,18 @@ mod generated {
         }
 
         #[test]
+        fn gmm(rows in stream(0, false), split in 0usize..60, comps in 1usize..=2, diag in proptest::bool::ANY) {
+            contract(|| {
+                Gmm::new(GmmCfg {
+                    n_components: comps,
+                    covariance: if diag { GmmCovariance::Diag } else { GmmCovariance::Full },
+                    ..gmm_cfg()
+                })
+                .unwrap()
+            }, &rows, split)?;
+        }
+
+        #[test]
         fn half_space_trees(rows in stream(0, false), split in 0usize..60) {
             contract(|| HalfSpaceTrees::new(half_space_trees_cfg()).unwrap(), &rows, split)?;
         }
