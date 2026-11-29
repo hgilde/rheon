@@ -423,6 +423,7 @@ const SURFACES: &[&[&str]] = &[
     &[
         "hmm.",
         "kmeans.",
+        "gmm.",
         "micro.",
         "ew_class.",
         "hoeffding_tree_classifier.",

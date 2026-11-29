@@ -260,6 +260,13 @@ pub const CELLS: &[Cell] = &[
     cell("kmeans.clusters", 2, 8, Pow(1), Pow(1)),
     cell("kmeans.k", 4, 8, Pow(1), Pow(1)),
     cell("kmeans.history", 1000, 8, Const, Const),
+    // Online EM over full covariances: a row's responsibilities cost a
+    // triangular solve against each component's factor, so `K p^2` a row
+    // and `K p^2` numbers in the state; fixed with history once started.
+    // The stream's blobs are three, so up to three components start on it.
+    cell("gmm.components", 1, 3, Pow(1), Pow(1)),
+    cell("gmm.k", 2, 8, Pow(2), Pow(2)),
+    cell("gmm.history", 1000, 8, Const, Const),
     cell("micro.max_clusters", 8, 8, Pow(1), Pow(1)),
     cell("micro.history", 1000, 8, Const, Const),
     cell("ew_class.classes", 2, 8, Pow(1), Pow(1)),
@@ -1229,6 +1236,19 @@ fn model_case(id: &str, n: usize) -> ModelCase {
             untargeted(json!({"type": "kmeans", "n_clusters": 4}), n, true),
             Shape::Blobs,
         ),
+        ("gmm", "components") => ModelCase::new(
+            untargeted(json!({"type": "gmm", "n_components": n}), 4, true),
+            Shape::Blobs,
+        ),
+        ("gmm", "k") => ModelCase::new(
+            untargeted(json!({"type": "gmm", "n_components": 2}), n, true),
+            Shape::Blobs,
+        ),
+        ("gmm", "history") => ModelCase::new(
+            untargeted(json!({"type": "gmm", "n_components": 2}), 2, true),
+            Shape::Blobs,
+        )
+        .warm(n),
         ("kmeans", "history") => ModelCase::new(
             untargeted(json!({"type": "kmeans", "n_clusters": 8}), 4, true),
             Shape::Blobs,
