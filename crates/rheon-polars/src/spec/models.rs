@@ -875,6 +875,14 @@ impl Spec {
                 ) {
                     no.refuse(e);
                 }
+                if shrinkage.is_some() && reg_param.is_some() {
+                    no.refuse(format!(
+                        "spec {:?}: shrinkage and reg_param cannot both be set: each regularizes \
+                         the same class covariance, so the two would compound. Leave one of \
+                         them out.",
+                        self.name
+                    ));
+                }
                 if shrinkage.is_some() && covariance_type.as_deref() == Some("diag") {
                     no.refuse(format!(
                         "spec {:?}: shrinkage needs covariance_type \"full\" or \"tied\", but \

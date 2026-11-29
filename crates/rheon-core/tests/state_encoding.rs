@@ -1542,7 +1542,9 @@ fn ew_class_round_trips_with_every_optional_part_present_or_absent() {
                     rheon_core::Covariance::Full,
                     Some(rheon_core::EwClassOpts {
                         priors: Some(vec![0.4, 0.6]),
-                        reg_param: Some(0.1),
+                        // Beside a shrinkage it would regularize the same
+                        // covariance twice, which the model refuses.
+                        reg_param: shrinkage.is_none().then_some(0.1),
                         var_smoothing: None,
                     }),
                 ),

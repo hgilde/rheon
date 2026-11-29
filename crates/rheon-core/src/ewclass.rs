@@ -341,6 +341,12 @@ impl EwClassCfg {
         ));
         if let Some(sh) = &self.shrinkage {
             no.take(sh.validate("ew_class", self.n_features));
+            if reg_param.is_some() {
+                no.refuse(
+                    "ew_class: shrinkage and reg_param cannot both be set: each regularizes the \
+                     same class covariance, so the two would compound. Leave one of them out.",
+                );
+            }
             if matches!(self.covariance, Covariance::Diagonal) {
                 no.refuse(
                     "ew_class: shrinkage needs covariance_type \"full\" or \"tied\", but it is \
@@ -1713,6 +1719,40 @@ impl OnlineModel for EwClass {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `shrinkage` and `reg_param` regularize the same class covariance and
+    /// would compound: each alone builds, the pair is refused by name.
+    #[test]
+    fn shrinkage_and_reg_param_are_each_accepted_and_refused_together() {
+        let with = |shrinkage: Option<crate::Shrinkage>, reg_param: Option<f64>| {
+            let mut c = cfg(2, 2, Covariance::Full);
+            c.shrinkage = shrinkage;
+            EwClass::with_opts(
+                c,
+                EwClassOpts {
+                    reg_param,
+                    ..EwClassOpts::default()
+                },
+            )
+        };
+        assert!(with(Some(crate::Shrinkage::Oas), None).is_ok());
+        assert!(with(None, Some(0.1)).is_ok());
+        for sh in [
+            crate::Shrinkage::Oas,
+            crate::Shrinkage::LedoitWolf,
+            crate::Shrinkage::Fixed {
+                intensity: 0.2,
+                target: None,
+            },
+        ] {
+            let e = with(Some(sh), Some(0.1)).err().expect("both are refused");
+            assert!(
+                e.to_string()
+                    .contains("shrinkage and reg_param cannot both be set"),
+                "{e}"
+            );
+        }
+    }
 
     /// A state with fewer classes than the cfg is refused, where it loaded
     /// and panicked on the first `step` (review 2026-09-18, B3).

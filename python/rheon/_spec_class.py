@@ -111,7 +111,8 @@ def ew_class(
         Non-fading covariance regularizer in ``[0, 1]`` shrinking each
         covariance toward the identity as ``(1 - reg_param) * S + reg_param * I``,
         matching scikit-learn's ``QuadraticDiscriminantAnalysis(reg_param=...)``.
-        Refused beside ``var_smoothing``. Default ``None``.
+        Refused beside ``var_smoothing`` and beside ``shrinkage``, which
+        regularizes the same covariance. Default ``None``.
     ``var_smoothing``
         Non-fading variance floor for ``covariance_type="diag"``, finite and at
         least 0: adds ``var_smoothing * max_i total_var_i`` (pooled across
@@ -147,7 +148,8 @@ def ew_class(
         added after: a class seen once has no spread and a trace of 0, so
         shrinkage alone leaves its matrix singular. Refused under
         ``covariance_type="diag"``, whose classes keep variances alone, and
-        ``"ledoit_wolf"`` beside ``window_size``. Default ``None``: no
+        ``"ledoit_wolf"`` beside ``window_size``, and ``reg_param``, which
+        regularizes the same covariance. Default ``None``: no
         shrinkage, and the model as without it to the bit. Each class keeps
         8 bytes more for its effective size, and ``8 * (p + 1)`` more for
         its rows' fourth moments under ``"ledoit_wolf"``, ``p`` the
@@ -209,8 +211,8 @@ def ew_class(
       number from 0 to 1, a ``shrinkage_target`` beside an estimator's name
       or without ``shrinkage``, one not square in the features, not
       symmetric, not finite or not positive semidefinite, ``shrinkage``
-      under ``covariance_type="diag"``, and ``"ledoit_wolf"`` beside
-      ``window_size``;
+      under ``covariance_type="diag"``, ``"ledoit_wolf"`` beside
+      ``window_size``, and ``shrinkage`` beside ``reg_param``;
     - a switch that reads residuals, such as ``emit_sigma``, and
       ``emit_feature_health``.
 
