@@ -397,11 +397,10 @@ def _spec(build: Builder, kind: str, variant: str, kw: dict[str, Any], grid: boo
     full |= kw
     if kind in UNDECAYED:
         # A diagnostic that compares its memory with a longer one reads
-        # nothing where its memory is the fit's, unbounded: the feature
-        # health (refused) and the break test (null throughout) are given
-        # the base half-life's span.
-        if full.get("emit_feature_health"):
-            full.setdefault("feature_health_half_life", 120.0)
+        # nothing where its memory is the fit's, unbounded: the break test
+        # (null throughout) is given the base half-life's span. The feature
+        # health is refused there, which `TAKES` says by leaving the pair
+        # out.
         if full.get("emit_breaks"):
             full.setdefault("breaks_half_life", 120.0)
     if variant == "clocked" and full.get("emit_drift") and "drift_threshold" not in full:

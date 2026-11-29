@@ -276,7 +276,10 @@ WORKLOAD: list[tuple[str, str, dict, list[str]]] = [
             **{k: v for k, v in FIT.items() if k != "half_life"},
             grace_period=20.0,
             delta=1e-2,
+            # No decay: its feature health and its break test read a memory
+            # of their own, given here.
             feature_health_half_life=25.0,
+            breaks_half_life=25.0,
         ),
         [],
     ),

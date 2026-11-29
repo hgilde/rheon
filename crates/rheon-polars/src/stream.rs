@@ -883,19 +883,25 @@ pub const WITHHELD_REASONS: [&str; 12] = [
     "target_not_positive",
 ];
 
-/// `gmm`'s own reasons, after every shared one (PLAN 506; the Mac,
-/// 2026-11-24): a start whose fit still moves between tries of its buffer,
-/// and a buffer at its `max_state_bytes` with no start. Only a `gmm` spec's
-/// `Enum` holds them, so every other spec's output keeps the dtype it had:
-/// a dtype is part of what a reader's code checks.
+/// `gmm`'s own reasons, after the shared ones every other spec's `Enum`
+/// holds (PLAN 506; the Mac, 2026-11-24): a start whose fit still moves
+/// between tries of its buffer, and a buffer at its `max_state_bytes` with
+/// no start. Only a `gmm` spec's `Enum` holds them, so every other spec's
+/// output keeps the dtype it had: a dtype is part of what a reader's code
+/// checks.
 pub const GMM_WITHHELD_REASONS: [&str; 2] = ["not_converged", "above_max_state_bytes"];
 
-/// A `gmm` spec's categories: every shared reason, then its own two, so a
-/// code is the same index into either list.
-static GMM_REASON_ENUM: [&str; WITHHELD_REASONS.len() + GMM_WITHHELD_REASONS.len()] = {
-    let mut out = [""; WITHHELD_REASONS.len() + GMM_WITHHELD_REASONS.len()];
+/// The shared reasons a spec that is not a multiplicative `holt` names:
+/// every one but the last (`target_not_positive`).
+const SHARED_REASONS: usize = WITHHELD_REASONS.len() - 1;
+
+/// A `gmm` spec's categories: the shared reasons, then its own two, so a
+/// code is the same index into either list. (`target_not_positive` is a
+/// multiplicative `holt`'s alone, so a `gmm` does not hold it.)
+static GMM_REASON_ENUM: [&str; SHARED_REASONS + GMM_WITHHELD_REASONS.len()] = {
+    let mut out = [""; SHARED_REASONS + GMM_WITHHELD_REASONS.len()];
     let mut i = 0;
-    while i < WITHHELD_REASONS.len() {
+    while i < SHARED_REASONS {
         out[i] = WITHHELD_REASONS[i];
         i += 1;
     }
@@ -941,9 +947,11 @@ const REASON_NEGATIVE_INPUT: u8 = 11;
 /// was 0 or below (task 488). The one reason that names a row whose
 /// prediction stands: what it withholds is the row's update.
 const REASON_NOT_POSITIVE: u8 = 12;
-// `gmm`'s two follow the shared list, whatever its length.
-const REASON_NOT_CONVERGED: u8 = WITHHELD_REASONS.len() as u8 + 1;
-const REASON_ABOVE_MAX_STATE_BYTES: u8 = WITHHELD_REASONS.len() as u8 + 2;
+// `gmm`'s two follow the shared list, whatever its length: a code is the
+// index plus one into its own `Enum`, so they share the numbers of
+// `target_not_positive`, which no `gmm` names, and no spec holds both.
+const REASON_NOT_CONVERGED: u8 = SHARED_REASONS as u8 + 1;
+const REASON_ABOVE_MAX_STATE_BYTES: u8 = SHARED_REASONS as u8 + 2;
 
 /// The settled fraction at which a readiness notice judges a stream
 /// (docs/WARMUP-AND-CONVERGENCE.md §3): the one rule all three notices
