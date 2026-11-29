@@ -31,6 +31,19 @@ model that only the new build has is listed as an addition and passes.
 
 ### Changed
 
+- **`emit_breaks` takes an explicit `breaks_half_life=inf` beside a kind
+  that decays nothing** (PLAN 584; review 2026-11-29, §3). `break_wald`
+  compares a fit at the breaks' memory with one at four times it; at an
+  infinite memory the two are one fit and the statistic is 0/0, so it is
+  null, as it already was under `half_life=inf` on a kind that decays. Beside
+  `sarima` or `garch` an explicit `inf` was refused too, which left the
+  CUSUMs run once (Brown, Durbin and Evans' test) unreachable there. One
+  rule now holds for every kind: an infinite memory the spec wrote keeps a
+  null `break_wald` beside its CUSUMs; an infinite memory that is only the
+  kind's nature (no `breaks_half_life` given) is still refused, and the
+  refusal names both ways out. Held by `cusum · sqrt(r)` equal to the running
+  sum of the studentized residuals before each row on `sarima`.
+
 - **The names added since 2.0.0 follow one grammar** (PLAN 589; the user,
   2026-11-29). None of them was in a release, so none is read under its old
   name. Parameters: `ops.invert`'s `xtol`/`rtol` are `abs_tol`/`rel_tol`

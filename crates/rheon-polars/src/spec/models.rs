@@ -2960,26 +2960,23 @@ impl Spec {
         // `break_wald`'s twin fits are at the breaks' memory and at four
         // times it. Beside a model that decays nothing, that memory is the
         // fit's unless `breaks_half_life` gives one, so both fits would read
-        // the whole stream and the field would be null on every row:
-        // refused rather than written null, as the feature health is. (A
-        // half-life of inf the spec chose keeps its CUSUMs, which forget
-        // nothing by design.)
+        // the whole stream and the field would be null on every row. One
+        // rule for every kind (review 2026-11-29, §3): an infinite memory
+        // the spec wrote keeps a null `break_wald` beside CUSUMs run once
+        // (Brown, Durbin and Evans' test), as `half_life=inf` does on a kind
+        // that decays; an infinite memory that is only the kind's nature is
+        // refused, naming `breaks_half_life`, as the feature health is.
         if self.emit_breaks
             && self.decays_nothing()
             && !self.model.predicts_no_target()
-            && !self.breaks_half_life.as_ref().is_some_and(|m| {
-                let d = self.diagnostic_decay_of(Some(m), Decay::Halflife(f64::INFINITY), 1);
-                match d {
-                    Decay::Halflife(h) => h.is_finite(),
-                    Decay::Lam(l) => l < 1.0,
-                }
-            })
+            && self.breaks_half_life.is_none()
         {
             no.refuse(format!(
                 "spec {name:?}: emit_breaks's break_wald compares a fit of the target at its \
                  memory with one at four times that memory, but {} decays nothing, so without \
-                 a finite breaks_half_life both read the whole stream and break_wald would be \
-                 null on every row. Set breaks_half_life to a finite value.",
+                 breaks_half_life both read the whole stream and break_wald would be null on \
+                 every row. Set breaks_half_life to a finite value, or to inf for the CUSUMs \
+                 run once over the whole stream with break_wald null.",
                 self.model.kind_name()
             ));
         }

@@ -1030,7 +1030,8 @@ The diagnostics add, per slot:
        no break, and null where its memory is ``inf``, where both fits read
        the whole stream. Beside a kind that decays nothing (``sarima``),
        whose fit's memory is ``inf``, ``emit_breaks`` is refused unless
-       ``breaks_half_life`` gives a finite one.
+       ``breaks_half_life`` is given: a finite one, or ``inf`` for the
+       CUSUMs run once over the whole stream with ``break_wald`` null.
        That variance is singular over fewer than ``2k`` rows, whatever
        their weights, so it waits for them.
        It is formed from the difference of the fits' inverse Grams,
