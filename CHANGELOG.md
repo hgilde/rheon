@@ -3373,6 +3373,21 @@ model that only the new build has is listed as an addition and passes.
 
 ### Performance
 
+- **`holt` takes 4% fewer instructions a row: its forecasts at horizons
+  are formed in a pass of their own, ahead of the loop that learns.** The
+  loop held a branch for them on every target of every row, asked for or
+  not. No target's update reads or moves another's, so the pass reads the
+  same level, trend and clock each target's slots read before. On arm64
+  the step of the standard case (one target, no horizons) runs 530
+  instructions a row where it ran 551 (v2.0.0: 442), counted by the
+  process's retired-instruction counter around a block of 1,000 rows, and
+  the block times 0.96 of the build before in both code layouts (ABBA, 30
+  rounds, two runs each, load 3-5; an identical binary's median 0.99-1.00,
+  its rounds 0.90-1.12). Outputs and states unchanged to the bit. x86-64 is
+  not timed yet. Moving the range fallbacks of the trend and the line fit
+  out of line as well cut 7 instructions more but timed 3% slower in both
+  layouts, so they stay where they are.
+
 - **The per-group step-back policy costs the bank about 2% a row** of
   `seqtest`, the cheapest model, in CI's Linux instruction counts: +2.4% on
   one group, +2.3% on 1,000 (`bank_seqtest`, `bank_seqtest_groups`). The
