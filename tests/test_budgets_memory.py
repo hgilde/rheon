@@ -954,18 +954,28 @@ def _peak(case: str, spec: dict, src: Path, dst: Path, rows: int) -> float:
 @pytest.mark.pins
 def test_the_peak_memory_of_the_standard_runs_within_its_budget(tmp_path):
     measured = {}
+    doc = budgets.load()
     for case in RSS_CASES:
         spec, df = _spec(case)
         src, dst = tmp_path / f"{case}.parquet", tmp_path / f"{case}.out.parquet"
         df.write_parquet(src)
         rows = df.height // BAR_ROWS if case == "bars_5m" else df.height
-        measured[f"rss.{case}.{PLATFORM}"] = _peak(case, spec, src, dst, rows)
+        got = _peak(case, spec, src, dst, rows)
+        # A peak past its budget's tolerance is read once more, and the lesser
+        # kept: a run's peak cannot read under what the run needs, but one
+        # reading can read over it. CI's Windows leg read streaming_5m at
+        # 114-130 MiB over 14 runs of rheon-dev/rheon (2026-11-21 to 11-28)
+        # and once at 155.4 (a15506fc), where the next run, of a tree with
+        # the same streamed path, read 118.6. A growth reads past it twice.
+        budget = doc["rss"].get(case, {}).get(PLATFORM, {}).get("budget", 0.0)
+        if budget and got > (1 + doc["meta"]["tolerance"]["rss"]) * budget:
+            got = min(got, _peak(case, spec, src, dst, rows))
+        measured[f"rss.{case}.{PLATFORM}"] = got
         if case == "streaming_5m":
             # The negative control: the same rows read whole and then planned
             # must fail the streamed run's budget, or the budget cannot see
             # the regression it is for.
             control = _peak("collect_then_plan", spec, src, dst, df.height)
-            doc = budgets.load()
             tolerance = doc["meta"]["tolerance"]["rss"]
             budget = doc["rss"].get("streaming_5m", {}).get(PLATFORM, {}).get("budget", 0.0)
             ceiling = (1 + tolerance) * max(measured[f"rss.{case}.{PLATFORM}"], budget)
