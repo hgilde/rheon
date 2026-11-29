@@ -1953,9 +1953,9 @@ class ModelBank:
         # the specs' differ, the column is written as strings.
         for column in {c for f in frames for c, t in f.schema.items() if isinstance(t, pl.Enum)}:
             seen = {
-                tuple(f.schema[column].categories.to_list())
+                tuple(t.categories.to_list())
                 for f in frames
-                if isinstance(f.schema.get(column), pl.Enum)
+                if isinstance(t := f.schema.get(column), pl.Enum)
             }
             if len(seen) > 1:
                 frames = [

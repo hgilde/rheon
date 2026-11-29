@@ -395,14 +395,12 @@ def _spec(build: Builder, kind: str, variant: str, kw: dict[str, Any], grid: boo
     if kind in NO_EMBARGO:
         full.pop("embargo", None)
     full |= kw
-    if kind in UNDECAYED:
-        # A diagnostic that compares its memory with a longer one reads
-        # nothing where its memory is the fit's, unbounded: the break test
-        # (null throughout) is given the base half-life's span. The feature
-        # health is refused there, which `TAKES` says by leaving the pair
-        # out.
-        if full.get("emit_breaks"):
-            full.setdefault("breaks_half_life", 120.0)
+    # A diagnostic that compares its memory with a longer one reads nothing
+    # where its memory is the fit's, unbounded: the break test (null
+    # throughout) is given the base half-life's span. The feature health is
+    # refused there, which `TAKES` says by leaving the pair out.
+    if kind in UNDECAYED and full.get("emit_breaks"):
+        full.setdefault("breaks_half_life", 120.0)
     if variant == "clocked" and full.get("emit_drift") and "drift_threshold" not in full:
         # On a clock, the threshold is in sigma x clock units and has no
         # default; 20 is the row default's value.

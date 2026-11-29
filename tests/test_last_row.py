@@ -48,7 +48,9 @@ def same(want: pl.DataFrame, got: pl.DataFrame) -> bool:
     the specs' ``Enum`` types differ (a ``gmm`` spec's holds two reasons of
     its own): the frame's ``Enum`` is read as its strings."""
     as_strings = [
-        c for c in want.columns if isinstance(want.schema[c], pl.Enum) and got.schema[c] == pl.String
+        c
+        for c in want.columns
+        if isinstance(want.schema[c], pl.Enum) and got.schema[c] == pl.String
     ]
     return want.with_columns(pl.col(as_strings).cast(pl.String)).equals(got)
 
