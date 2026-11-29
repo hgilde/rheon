@@ -4166,8 +4166,14 @@ def seqtest(
       or either naming this spec.
 
     The bank refuses, by name, when it is built: a side that is not in the
-    bank or is itself a ``seqtest``, and a target either side has no
-    residual for.
+    bank or is itself a ``seqtest``, a target either side has no residual
+    for, and a side whose label waits longer than the test's. A side under
+    an ``embargo`` writes its residual on the row it scores, from a label
+    released only later, so a test that counted it there would cross its
+    level before anyone running live could act on the crossing. The test
+    then needs an ``embargo`` at least the side's, on the same clock (and,
+    with no clock, where the embargo counts rows, the same ``group``), or
+    the side's own ``label_clock`` and ``clock``.
 
     .. rubric:: The update
 

@@ -1530,6 +1530,20 @@ model that only the new build has is listed as an addition and passes.
 
 ### Fixed
 
+- **`seqtest(a=, b=)` refuses a comparison that would count a trial before
+  its label is released** (PLAN 584-tr, review item 7). A side under an
+  `embargo` or a `label_clock` writes its residual on the row it scores,
+  from a label a live run has only later; the test counted that trial at
+  the row, so a backtest crossed `log(1/alpha)` earlier than a live run
+  could act on it, by the delay. The bank now refuses such a test when it
+  is built, as it refuses a `prior_from` parent whose delay is shorter than
+  its child's, naming the remedy: give the test an `embargo` at least the
+  side's, on the side's clock (and, without a clock, its group), or the
+  side's own `label_clock`. The test's own embargo already held each trial
+  to its release: over 400 rows with sides at an embargo of 5, 188 trials
+  were in the test at row 200 with it, the 188 labels released by then,
+  and 192 without it. No number moves: a bank this refuses gave the early
+  numbers, and one it accepts is unchanged.
 - **`glm`'s adaptive refit no longer commits a fit that a few rows of high
   leverage determine by themselves.** Its rule for a fit with a row past the
   leverage cut, at most one row in 20 above half the cut, now also asks the

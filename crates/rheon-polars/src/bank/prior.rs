@@ -11,6 +11,9 @@ use crate::stream::{ParentCapture, PriorRows, write_ready_coefs};
 
 use super::{Groups, Layout, SpecDerived, Streams, place_of};
 
+#[cfg(test)]
+mod compare_causality_tests;
+
 /// Resolve all `prior_from` edges, enforce parent/child compatibility and
 /// embargo / `label_clock` causality, refuse cycles, and return topological
 /// execution layers covering both `prior_from` and `compare` (`seqtest`) edges.
@@ -89,6 +92,15 @@ pub(super) fn resolve_dag(
 
         derived[si].prior_parent = Some(pi);
         derived[pi].is_prior_parent = true;
+    }
+
+    // A comparison reads its sides' same-row residuals, so it must not count a
+    // trial before either side's label is released.
+    for si in 0..n {
+        if let (Some((a, b)), Some(cmp)) = (derived[si].compare, specs[si].model.compares()) {
+            check_compare_causality(&specs[si], "a", cmp.a, &specs[a])?;
+            check_compare_causality(&specs[si], "b", cmp.b, &specs[b])?;
+        }
     }
 
     // Kahn's topological sort over both `prior_from` and `compare` edges.
@@ -191,6 +203,87 @@ fn check_delay_causality(child: &Spec, parent: &Spec) -> Result<(), String> {
                  embargo={pe}, which would leak future targets into the child. Increase {:?}'s \
                  embargo to at least {ce}.",
                 child.name, parent.name, parent.name
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Enforce that a `seqtest` comparing `side` (its `role`, `a` or `b`, naming
+/// `name`) counts no trial before the side's label is released. The side
+/// writes its residual on the row it scores, but under an `embargo` or a
+/// `label_clock` that residual needs a label nobody running live has yet:
+/// counting it at the row lets the test cross earlier than a live run could
+/// act on. The test's own `embargo` / `label_clock` holds each trial until
+/// its release, so it must delay at least as long as the side does -- the
+/// `prior_from` rule ([`check_delay_causality`]) with the reader and the
+/// upstream exchanged, since there the reader learns and here it counts.
+fn check_compare_causality(test: &Spec, role: &str, name: &str, side: &Spec) -> Result<(), String> {
+    let t = &test.name;
+    if let Some(sl) = &side.label_clock {
+        let same_label = test
+            .label_clock
+            .as_ref()
+            .is_some_and(|tl| tl.column() == sl.column());
+        if !same_label || side.clock != test.clock {
+            return Err(format!(
+                "spec {t:?}: seqtest {role} = {name:?} uses label_clock={:?} (clock={:?}), so its \
+                 residual on a row needs a label that arrives only at that label time, but {t:?} \
+                 uses label_clock={:?} (clock={:?}) and would count the trial before then, \
+                 earlier than a live run could act on it. Give {t:?} label_clock={:?} and \
+                 clock={:?}, as {name:?} has.",
+                sl.column(),
+                side.clock,
+                test.label_clock.as_ref().map(|l| l.column()),
+                test.clock,
+                sl.column(),
+                side.clock
+            ));
+        }
+    }
+    if let Some(se) = &side.embargo {
+        let Some(te) = &test.embargo else {
+            return Err(format!(
+                "spec {t:?}: seqtest {role} = {name:?} sets embargo={se}, so its residual on a \
+                 row needs a label released only {se} later, but {t:?} has no embargo and would \
+                 count the trial at the row, earlier than a live run could act on it. Set \
+                 {t:?}'s embargo to at least {se}, on the same clock as {name:?}."
+            ));
+        };
+        if side.clock != test.clock {
+            return Err(format!(
+                "spec {t:?}: seqtest {role} = {name:?} sets embargo={se} on clock={:?}, but \
+                 {t:?} uses clock={:?}, so the two delays cannot be compared. Give {t:?} the \
+                 clock of {name:?} and an embargo of at least {se}.",
+                side.clock, test.clock
+            ));
+        }
+        if te.is_duration() != se.is_duration() {
+            return Err(format!(
+                "spec {t:?}: embargo={te} and seqtest {role} = {name:?}'s embargo={se} use \
+                 incompatible units. Give {t:?} an embargo of at least {se}, in the same units."
+            ));
+        }
+        if te.value() < se.value() {
+            return Err(format!(
+                "spec {t:?}: seqtest {role} = {name:?} sets embargo={se}, but {t:?} has the \
+                 shorter embargo={te} and would count each trial before its label is released, \
+                 earlier than a live run could act on it. Set {t:?}'s embargo to at least {se}."
+            ));
+        }
+        // Without a clock an embargo counts the group's rows: a test pooled
+        // over a side's groups would count bank rows and release early.
+        if test.clock.is_none() && side.group.is_some() && test.group != side.group {
+            return Err(format!(
+                "spec {t:?}: seqtest {role} = {name:?} sets embargo={se} in rows of its group \
+                 {:?}, but {t:?} counts its embargo in rows of {}, which pass sooner, so it \
+                 would count a trial before its label is released. Give {t:?} group={:?}, or \
+                 give both specs a clock and the embargo in its units.",
+                side.group.as_deref().unwrap_or_default(),
+                test.group
+                    .as_deref()
+                    .map_or_else(|| "the whole bank".to_string(), |g| format!("group {g:?}")),
+                side.group.as_deref().unwrap_or_default()
             ));
         }
     }
