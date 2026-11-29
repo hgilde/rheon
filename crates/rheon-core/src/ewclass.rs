@@ -1745,7 +1745,7 @@ mod tests {
                 target: None,
             },
         ] {
-            let e = with(Some(sh), Some(0.1)).err().expect("both are refused");
+            let e = with(Some(sh), Some(0.1)).expect_err("both are refused");
             assert!(
                 e.to_string()
                     .contains("shrinkage and reg_param cannot both be set"),
