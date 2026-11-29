@@ -254,7 +254,7 @@ pub fn realized_cfg(
         window_size,
         closed,
         lm_window_rows,
-        lm_confidence,
+        lm_alpha,
         max_state_bytes,
     } = &spec.model
     else {
@@ -268,7 +268,7 @@ pub fn realized_cfg(
         window_clock: window_size.as_ref().map(Span::value),
         closed: closed.edge(),
         lm_window_rows: *lm_window_rows,
-        lm_confidence: lm_confidence.unwrap_or(rheon_core::REALIZED_LM_CONFIDENCE),
+        lm_alpha: lm_alpha.unwrap_or(rheon_core::REALIZED_LM_ALPHA),
         max_state_bytes: spec.model_max_state_bytes(*max_state_bytes),
     })
 }
@@ -410,10 +410,11 @@ pub fn ar_cfg(spec: &Spec, decay: rheon_core::Decay) -> Result<rheon_core::ArCfg
             None => None,
             Some("aic") => Some(rheon_core::ArSelect::Aic),
             Some("bic") => Some(rheon_core::ArSelect::Bic),
+            Some("hqic") => Some(rheon_core::ArSelect::Hqic),
             Some(other) => {
                 return Err(format!(
-                    "ar: select must be \"aic\" or \"bic\", but it is {other:?}. Use one of \
-                     those words."
+                    "ar: select must be \"aic\", \"bic\" or \"hqic\", but it is {other:?}. Use \
+                     one of those words."
                 ));
             }
         },
@@ -542,10 +543,10 @@ pub fn garch_cfg(spec: &Spec) -> Result<rheon_core::GarchCfg, String> {
         dist,
         truncation,
         variance_targeting,
-        start_rows,
-        start_span,
+        warm_rows,
+        warm_span,
         horizons,
-        max_horizon_work,
+        max_forecast_work,
         max_state_bytes,
     } = &spec.model
     else {
@@ -581,20 +582,20 @@ pub fn garch_cfg(spec: &Spec) -> Result<rheon_core::GarchCfg, String> {
         dist,
         truncation: *truncation,
         variance_targeting: vt,
-        start_rows: start_rows.unwrap_or_else(|| {
-            rheon_core::default_garch_start_rows(vol, dist, vt, spec.features.len())
+        warm_rows: warm_rows.unwrap_or_else(|| {
+            rheon_core::default_garch_warm_rows(vol, dist, vt, spec.features.len())
         }),
-        start_span: start_span.as_ref().map(Span::value),
+        warm_span: warm_span.as_ref().map(Span::value),
         horizons: horizons
             .iter()
             .flatten()
             .map(crate::Horizon::rows)
             .collect(),
-        max_horizon_work: *max_horizon_work,
+        max_forecast_work: *max_forecast_work,
         min_weight: spec.min_periods_or_default(),
         max_state_bytes: spec.model_max_state_bytes(*max_state_bytes),
         n_inputs: spec.features.len(),
-        adaptive_start: start_rows.is_none() && start_span.is_none(),
+        adaptive_start: warm_rows.is_none() && warm_span.is_none(),
     };
     cfg.validate()?;
     let labels: Vec<String> = horizons
@@ -629,14 +630,14 @@ pub fn tdigest_cfg(spec: &Spec) -> Result<rheon_core::TDigestModelCfg, String> {
 }
 
 /// A `ddsketch` spec's [`rheon_core::DdSketchModelCfg`] under `decay`: one
-/// sketch a target, at `alpha = tanh(1/128)` unless the spec gives one, its
+/// sketch a target, at `relative_accuracy = tanh(1/128)` unless the spec gives one, its
 /// window in rows or in clock units. Every value is the model's own to check.
 pub fn ddsketch_cfg(
     spec: &Spec,
     decay: rheon_core::Decay,
 ) -> Result<rheon_core::DdSketchModelCfg, String> {
     let ModelKind::DdSketch {
-        alpha,
+        relative_accuracy,
         quantiles,
         window_rows,
         window_size,
@@ -648,7 +649,7 @@ pub fn ddsketch_cfg(
     };
     let cfg = rheon_core::DdSketchModelCfg {
         n_targets: spec.m(),
-        alpha: alpha.unwrap_or(rheon_core::EW_QUANTILE_ALPHA),
+        relative_accuracy: relative_accuracy.unwrap_or(rheon_core::EW_QUANTILE_ALPHA),
         levels: quantiles.clone(),
         window_rows: *window_rows,
         window_clock: window_size.as_ref().map(Span::value),
@@ -710,10 +711,10 @@ pub fn isotonic_cfg(
 
 /// A `dcc` spec's [`rheon_core::DccCfg`] under `decay`: the targets the
 /// series, a GARCH margin each unless `margins` is `"none"` (adaptive
-/// doubling from [`rheon_core::default_garch_start_rows`] unless the spec
+/// doubling from [`rheon_core::default_garch_warm_rows`] unless the spec
 /// gives rows or a span), the correlation's start adaptive doubling from
-/// [`rheon_core::default_dcc_start_rows`] unless the spec gives rows or a
-/// span, and `(a, b[, g])` held where the spec gives them. Every value is
+/// [`rheon_core::default_dcc_warm_rows`] unless the spec gives rows or a
+/// span, and `(alpha, beta[, gamma])` held where the spec gives them. Every value is
 /// the model's own to check.
 pub fn dcc_cfg(spec: &Spec, decay: Decay) -> Result<rheon_core::DccCfg, String> {
     use rheon_core::{GarchDist, GarchVol};
@@ -724,13 +725,13 @@ pub fn dcc_cfg(spec: &Spec, decay: Decay) -> Result<rheon_core::DccCfg, String> 
         dist,
         truncation,
         variance_targeting,
-        margin_start_rows,
-        margin_start_span,
-        a,
-        b,
-        g,
-        start_rows,
-        start_span,
+        margin_warm_rows,
+        margin_warm_span,
+        alpha,
+        beta,
+        gamma,
+        warm_rows,
+        warm_span,
         max_state_bytes,
     } = &spec.model
     else {
@@ -751,12 +752,12 @@ pub fn dcc_cfg(spec: &Spec, decay: Decay) -> Result<rheon_core::DccCfg, String> 
         || dist.is_some()
         || truncation.is_some()
         || variance_targeting.is_some()
-        || margin_start_rows.is_some()
-        || margin_start_span.is_some();
+        || margin_warm_rows.is_some()
+        || margin_warm_span.is_some();
     if !with_margins && margin_keys_given {
         return Err(
             "dcc: margins = \"none\" runs no GARCH margin, but the spec sets one of vol, dist, \
-             truncation, variance_targeting, margin_start_rows or margin_start_span. Leave them \
+             truncation, variance_targeting, margin_warm_rows or margin_warm_span. Leave them \
              out, or set margins to \"garch\"."
                 .into(),
         );
@@ -784,7 +785,7 @@ pub fn dcc_cfg(spec: &Spec, decay: Decay) -> Result<rheon_core::DccCfg, String> 
             ));
         }
     };
-    let params = match (a, b, g) {
+    let params = match (alpha, beta, gamma) {
         (None, None, None) => None,
         (Some(a), Some(b), None) if !asymmetric => Some(vec![*a, *b]),
         (Some(a), Some(b), Some(g)) if asymmetric => Some(vec![*a, *b, *g]),
@@ -792,18 +793,22 @@ pub fn dcc_cfg(spec: &Spec, decay: Decay) -> Result<rheon_core::DccCfg, String> 
             return Err(format!(
                 "dcc: the spec gives {} of the parameters, but they are held only all together. \
                  Give {}, or leave every one out to estimate them.",
-                [("a", a), ("b", b), ("g", g)]
+                [("alpha", alpha), ("beta", beta), ("gamma", gamma)]
                     .iter()
                     .filter(|(_, v)| v.is_some())
                     .map(|(n, _)| *n)
                     .collect::<Vec<_>>()
                     .join(", ")
-                    + if !asymmetric && g.is_some() {
-                        " (g is the asymmetric model's: set asymmetric to true)"
+                    + if !asymmetric && gamma.is_some() {
+                        " (gamma is the asymmetric model's: set asymmetric to true)"
                     } else {
                         ""
                     },
-                if asymmetric { "a, b and g" } else { "a and b" },
+                if asymmetric {
+                    "alpha, beta and gamma"
+                } else {
+                    "alpha and beta"
+                },
             ));
         }
     };
@@ -817,24 +822,24 @@ pub fn dcc_cfg(spec: &Spec, decay: Decay) -> Result<rheon_core::DccCfg, String> 
             dist,
             truncation: *truncation,
             variance_targeting: vt,
-            start_rows: margin_start_rows
-                .unwrap_or_else(|| rheon_core::default_garch_start_rows(vol, dist, vt, 0)),
-            start_span: margin_start_span.as_ref().map(Span::value),
+            warm_rows: margin_warm_rows
+                .unwrap_or_else(|| rheon_core::default_garch_warm_rows(vol, dist, vt, 0)),
+            warm_span: margin_warm_span.as_ref().map(Span::value),
             horizons: Vec::new(),
-            max_horizon_work: None,
+            max_forecast_work: None,
             min_weight: 0.0,
             max_state_bytes: None,
             n_inputs: 0,
-            adaptive_start: margin_start_rows.is_none() && margin_start_span.is_none(),
+            adaptive_start: margin_warm_rows.is_none() && margin_warm_span.is_none(),
         }),
         params,
         decay,
-        start_rows: start_rows
-            .unwrap_or_else(|| rheon_core::default_dcc_start_rows(spec.m(), asymmetric)),
-        start_span: start_span.as_ref().map(Span::value),
+        warm_rows: warm_rows
+            .unwrap_or_else(|| rheon_core::default_dcc_warm_rows(spec.m(), asymmetric)),
+        warm_span: warm_span.as_ref().map(Span::value),
         min_weight: spec.min_periods_or_default(),
         max_state_bytes: spec.model_max_state_bytes(*max_state_bytes),
-        adaptive_start: start_rows.is_none() && start_span.is_none(),
+        adaptive_start: warm_rows.is_none() && warm_span.is_none(),
     };
     // A margin's refusal names the margins' parameters as the spec spells
     // them.
@@ -842,8 +847,8 @@ pub fn dcc_cfg(spec: &Spec, decay: Decay) -> Result<rheon_core::DccCfg, String> 
         .map_err(|e| match e.strip_prefix("dcc: garch: ") {
             Some(rest) => format!(
                 "dcc: {}",
-                rest.replace("start_rows", "margin_start_rows")
-                    .replace("start_span", "margin_start_span")
+                rest.replace("warm_rows", "margin_warm_rows")
+                    .replace("warm_span", "margin_warm_span")
             ),
             None => e,
         })?;
@@ -2114,7 +2119,7 @@ pub const GLM_LINKS: [&str; 4] = ["log", "logit", "inverse", "power"];
 /// A `glm` spec's configuration, its decay `Lam(1)` for the caller to set:
 /// the family and link read from their words, the refit's default from the
 /// features ([`rheon_core::default_glm_refit_rows`]) and the cap's from the
-/// refit ([`rheon_core::default_glm_step_cap`]).
+/// refit ([`rheon_core::default_glm_max_step`]).
 pub fn glm_cfg(spec: &Spec) -> Result<rheon_core::GlmCfg, String> {
     use rheon_core::{GlmFamily, GlmLink};
     let ModelKind::Glm {
@@ -2125,7 +2130,7 @@ pub fn glm_cfg(spec: &Spec) -> Result<rheon_core::GlmCfg, String> {
         refit_rows,
         refit_span,
         max_state_bytes,
-        step_cap,
+        max_step,
         refit_budget,
         ..
     } = &spec.model
@@ -2184,8 +2189,8 @@ pub fn glm_cfg(spec: &Spec) -> Result<rheon_core::GlmCfg, String> {
         refit_rows,
         refit_clock: refit_span.as_ref().map(Span::value),
         max_state_bytes: eff_cap,
-        step_cap: step_cap.map_or_else(
-            || rheon_core::default_glm_step_cap(u32::from(has_refit)),
+        max_step: max_step.map_or_else(
+            || rheon_core::default_glm_max_step(u32::from(has_refit)),
             |n| n.0,
         ),
         adaptive_refit,

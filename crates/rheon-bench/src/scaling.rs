@@ -1296,7 +1296,7 @@ fn model_case(id: &str, n: usize) -> ModelCase {
             let mut model = json!({
                 "type": "hoeffding_tree_classifier",
                 "classes": labels,
-                "leaf_prediction": "nb",
+                "leaf_prediction": "naive_bayes",
                 "grace_period": grace,
                 "max_state_bytes": cap,
             });
@@ -1325,7 +1325,7 @@ fn model_case(id: &str, n: usize) -> ModelCase {
                 "arms": names_arm,
                 "policy": "linucb",
                 "alpha": 1.0,
-                "l2": 1.0,
+                "ridge": 1.0,
                 "seed": 7,
             });
             let mut s = fit(model, k, 2);
@@ -1509,7 +1509,7 @@ fn model_case(id: &str, n: usize) -> ModelCase {
         }
         ("garch", "targets" | "truncation" | "history") => {
             let figarch = dim == "truncation";
-            let mut model = json!({"type": "garch", "start_rows": 50});
+            let mut model = json!({"type": "garch", "warm_rows": 50});
             if figarch {
                 model = json!({"type": "garch", "vol": "figarch", "truncation": n});
             }
@@ -1532,7 +1532,7 @@ fn model_case(id: &str, n: usize) -> ModelCase {
         ("dcc", "series" | "history") => {
             let s = json!({
                 "name": "m",
-                "model": {"type": "dcc", "margins": "none", "asymmetric": true, "start_rows": 200},
+                "model": {"type": "dcc", "margins": "none", "asymmetric": true, "warm_rows": 200},
                 "targets": names("y", if dim == "series" { n } else { 2 }),
                 "features": [],
                 "half_life": "inf",

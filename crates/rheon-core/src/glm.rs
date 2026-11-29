@@ -82,7 +82,7 @@
 //!   against [`GLM_GROUP_REFIT_CAP`] as they fill: a warning past half of
 //!   it, once, and the row that would pass it learned by no target, nor any
 //!   row after it ([`OnlineModel::state_over_cap`]);
-//! - **the step cap** (`step_cap`): a learned row whose own `η` would move
+//! - **the step cap** (`max_step`): a learned row whose own `η` would move
 //!   by more than `c`, `|x̃'(β_t − β_{t−1})| > c`, has its step scaled to
 //!   `c`. No buffer; without decay its gap was 2.9
 //!   (Poisson) and 1.8 (Gamma) times the refit's in the worst seed, since
@@ -108,7 +108,7 @@
 //! Tweedie at 1.5, 2.5, 3). So on every learned row the start's cap does
 //! not hold (no refit, or once the refit has run), an upward step that
 //! would carry `η` past `ln y` -- the minimum of the row's own deviance,
-//! which no penalty asks it to pass -- is scaled as `step_cap` scales one,
+//! which no penalty asks it to pass -- is scaled as `max_step` scales one,
 //! so that `η` lands instead on the root `u` in `(η, ln y]` of the row's
 //! own proximal problem `w f(u) + (u − η)²/(2q)`, `f` the half unit
 //! deviance at `μ = e^u`:
@@ -168,7 +168,7 @@
 //! Fisher weights before and after its step, `W` falling as `η` rises:
 //! beside `W(u)` alone, the smaller weight left the worst of 20 seeds up to
 //! 3.5 times nearer statsmodels' fit, and never farther, over the 16
-//! adversarial streams below (a simulation of the step, 2026-11-24). `step_cap` still
+//! adversarial streams below (a simulation of the step, 2026-11-24). `max_step` still
 //! holds the move `|u − η|`; the start's cap of 1 ([`WAITING_CAP`]) does
 //! not, the exact step having no runaway to stop. While the refit waits,
 //! these links' rows are learned as before (every coefficient 0 gives no
@@ -235,7 +235,7 @@ mod tests;
 pub const GLM_REFIT_PASSES: u32 = 100;
 
 /// The step cap a target's rows are held to while its refit waits, below
-/// `step_cap` (the module docs): the cap the study found to hold every seed.
+/// `max_step` (the module docs): the cap the study found to hold every seed.
 pub const WAITING_CAP: f64 = 1.0;
 
 /// The least of [`default_glm_refit_rows`], kept for direct Rust callers.
@@ -272,7 +272,7 @@ pub fn adaptive_glm_refit_cap_rows(n_features: usize, n_targets: usize, cap: u64
 /// Whether the default adaptive refit is enabled for `n_features`,
 /// `n_targets`, `fit_intercept` and group byte cap `cap`: enabled whenever
 /// `cap` holds at least `2 k` rows per target (with no fixed feature-count
-/// cliff), and off when `cap` is too small so `step_cap = 1` stands in.
+/// cliff), and off when `cap` is too small so `max_step = 1` stands in.
 pub fn default_glm_adaptive_refit(
     n_features: usize,
     n_targets: usize,
@@ -307,7 +307,7 @@ pub fn default_glm_refit_rows_within(n_features: usize, n_targets: usize, cap: u
 /// The step cap a spec without one gets: off where the refit runs, 1 where
 /// it does not (the study's cap 1 held all 50 seeds; cap 2 left one Poisson
 /// seed 4.2 standard errors off).
-pub fn default_glm_step_cap(refit_rows: u32) -> f64 {
+pub fn default_glm_max_step(refit_rows: u32) -> f64 {
     if refit_rows > 0 { f64::INFINITY } else { 1.0 }
 }
 
@@ -330,9 +330,10 @@ pub struct GlmCfg {
     /// Each target's first learned rows fitted to convergence, once; 0 is
     /// off (or delegated to `refit_clock` / `adaptive_refit`).
     pub refit_rows: u32,
-    /// The most a learned row may move its own `η`; `inf` is no cap.
-    #[serde(with = "crate::humanfloat::f64_or_tag")]
-    pub step_cap: f64,
+    /// The most a learned row may move its own `η`; `inf` is no cap. A state
+    /// of before it was renamed holds `step_cap`.
+    #[serde(with = "crate::humanfloat::f64_or_tag", alias = "step_cap")]
+    pub max_step: f64,
     /// The refit over a span of the clock in place of a count of rows: each
     /// target's rows from its first learned row through the first at least
     /// this many clock units after it (seconds on a temporal clock), once
@@ -428,11 +429,11 @@ impl GlmCfg {
                 self.ridge
             ));
         }
-        if self.step_cap.is_nan() || self.step_cap <= 0.0 {
+        if self.max_step.is_nan() || self.max_step <= 0.0 {
             no.refuse(format!(
-                "glm: step_cap must be above 0, but it is {}. Set it to how far one row may \
+                "glm: max_step must be above 0, but it is {}. Set it to how far one row may \
                  move its own η, such as 1, or to inf for no cap.",
-                self.step_cap
+                self.max_step
             ));
         }
         no.take(crate::clock_span::check_max_state_bytes(
@@ -898,9 +899,9 @@ impl Glm {
         // its rows keep that cap for good, as a spec without a refit has.
         let waiting = refit.get(j).is_some_and(|r| !r.done || r.over_budget);
         let cap = if waiting {
-            cfg.step_cap.min(WAITING_CAP)
+            cfg.max_step.min(WAITING_CAP)
         } else {
-            cfg.step_cap
+            cfg.max_step
         };
         let mut scale = if moved.abs() > cap {
             cap / moved.abs()
@@ -929,7 +930,7 @@ impl Glm {
     /// minimised exactly (the module docs, *The exact row step*). With `P
     /// = (G + R I)⁻¹` after the row's decay and `q = x̃'P x̃`, the row's
     /// `η` moves to the root `u > 0` of [`prox_root`], `β += ((u − η)/q)
-    /// P x̃` (the move held to `step_cap`), and `G += w W x̃x̃'`, `W` the
+    /// P x̃` (the move held to `max_step`), and `G += w W x̃x̃'`, `W` the
     /// smaller of the row's Fisher weights at `η` and at `u`. `false` where
     /// the row teaches nothing: a solve that fails (counted), or a root,
     /// weight or update that is not finite. `mean` is the family's mean at
@@ -988,7 +989,7 @@ impl Glm {
                 work.g[at(i, m)] += cx * xm;
             }
         }
-        let moved = (u - eta).clamp(-cfg.step_cap, cfg.step_cap);
+        let moved = (u - eta).clamp(-cfg.max_step, cfg.max_step);
         let scale = moved / q;
         if !(work.g.iter().all(|v| v.is_finite()) && scale.is_finite()) {
             return false;

@@ -1118,8 +1118,8 @@ impl Spec {
             // value is the model's own to check, here at the call, where the
             // state's size against its cap is known too.
             ModelKind::Garch {
-                start_rows,
-                start_span,
+                warm_rows,
+                warm_span,
                 ..
             } => {
                 if self.half_life.is_some() || self.lam.is_some() {
@@ -1130,9 +1130,9 @@ impl Spec {
                         self.name
                     ));
                 }
-                if start_rows.is_some() && start_span.is_some() {
+                if warm_rows.is_some() && warm_span.is_some() {
                     no.refuse(format!(
-                        "spec {:?}: start_rows (a count of rows) and start_span (a span of the \
+                        "spec {:?}: warm_rows (a count of rows) and warm_span (a span of the \
                      clock) both say where the start closes. Leave one of them out.",
                         self.name
                     ));
@@ -1147,24 +1147,24 @@ impl Spec {
             // the model's own to check, at the call, where the state's size
             // against its cap is known too.
             ModelKind::Dcc {
-                start_rows,
-                start_span,
-                margin_start_rows,
-                margin_start_span,
+                warm_rows,
+                warm_span,
+                margin_warm_rows,
+                margin_warm_span,
                 ..
             } => {
                 for (rows, span, r, sp) in [
                     (
-                        start_rows.is_some(),
-                        start_span.is_some(),
-                        "start_rows",
-                        "start_span",
+                        warm_rows.is_some(),
+                        warm_span.is_some(),
+                        "warm_rows",
+                        "warm_span",
                     ),
                     (
-                        margin_start_rows.is_some(),
-                        margin_start_span.is_some(),
-                        "margin_start_rows",
-                        "margin_start_span",
+                        margin_warm_rows.is_some(),
+                        margin_warm_span.is_some(),
+                        "margin_warm_rows",
+                        "margin_warm_span",
                     ),
                 ] {
                     if rows && span {

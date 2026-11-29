@@ -63,6 +63,7 @@ use crate::{EwCov, EwCovDiag, SpdFactor};
 
 /// The shape of each component's covariance.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum GmmCovariance {
     /// A whole `k × k` matrix a component.
     Full,

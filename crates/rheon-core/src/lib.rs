@@ -223,9 +223,9 @@ pub use corrchange::{
     ChangeNorm, CorrChange, CorrChangeCfg, CorrChangeKind, MAX_PERM, kolmogorov_cdf,
     kolmogorov_quantile,
 };
-pub use dcc::{DCC_PERSISTENCE_CAP, DCC_START_ROWS, Dcc, DccCfg, default_dcc_start_rows};
+pub use dcc::{DCC_PERSISTENCE_CAP, DCC_WARM_ROWS, Dcc, DccCfg, default_dcc_warm_rows};
 pub use ddsketch::{
-    DDSKETCH_MIN_ALPHA, DdSketch, Mapping as DdSketchMapping, Slot as DdSketchSlot,
+    DDSKETCH_MIN_RELATIVE_ACCURACY, DdSketch, Mapping as DdSketchMapping, Slot as DdSketchSlot,
 };
 pub use ddsketch_model::{DdSketchModel, DdSketchModelCfg};
 pub use deco::{Deco, DecoCfg, DecoDynamics};
@@ -263,12 +263,12 @@ pub use garch::{
     GarchDist, GarchVol, HORIZON_WORK as GARCH_HORIZON_WORK,
     HORIZON_WORK_CEILING as GARCH_HORIZON_WORK_CEILING, LIBM_CALL_COST as GARCH_LIBM_CALL_COST,
     MAX_HORIZONS as GARCH_MAX_HORIZONS, MIN_START_ROWS as GARCH_MIN_START_ROWS,
-    default_garch_start_rows,
+    default_garch_warm_rows,
 };
 pub use glm::{
     DEFAULT_GLM_REFIT_ROWS, GLM_GROUP_REFIT_CAP, GLM_REFIT_PASSES, Glm, GlmCfg,
-    adaptive_glm_refit_cap_rows, default_glm_adaptive_refit, default_glm_refit_rows,
-    default_glm_refit_rows_within, default_glm_step_cap,
+    adaptive_glm_refit_cap_rows, default_glm_adaptive_refit, default_glm_max_step,
+    default_glm_refit_rows, default_glm_refit_rows_within,
 };
 pub use hasher::{FixedHasher, FixedState};
 pub use hawkes::{
@@ -348,7 +348,7 @@ pub use rcov::{
     psi1, psi2,
 };
 pub use realized::{
-    BNS_THETA, BV_SCALE, DEFAULT_LM_CONFIDENCE as REALIZED_LM_CONFIDENCE,
+    BNS_THETA, BV_SCALE, DEFAULT_LM_ALPHA as REALIZED_LM_ALPHA,
     OUTPUTS_PER_TARGET as REALIZED_OUTPUTS, Realized, RealizedCfg, TQ_SCALE, TV_SCALE,
 };
 pub use refusals::{Refusals, STOPPED, STOPPED_MANY};
@@ -357,7 +357,7 @@ pub use robust::{
     HuberNorm, HuberScale, MAD_BAND_OCTAVES, NORMAL_Q3, Robust, RobustCfg, RobustLoss,
 };
 pub use root::{
-    Bounded, DEFAULT_XTOL, MIN_RTOL, RootReport, RootTolerance, Withheld as RootWithheld,
+    Bounded, DEFAULT_ABS_TOL, MIN_REL_TOL, RootReport, RootTolerance, Withheld as RootWithheld,
     find_root, itp_steps,
 };
 pub use run_length::{RunLength, RunValue};

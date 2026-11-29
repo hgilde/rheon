@@ -25,11 +25,12 @@
 //! class).
 //!
 //! **Leaf prediction (`leaf_prediction`).**
-//! - `mc`: class proportions `n_c / sum n`.
-//! - `nb`: Gaussian naive Bayes `ln(n_c / n) + sum_f ln pdf_c(x_f)` normalized
+//! - `majority`: class proportions `n_c / sum n`.
+//! - `naive_bayes`: Gaussian naive Bayes `ln(n_c / n) + sum_f ln pdf_c(x_f)` normalized
 //!   by softmax once the leaf weight reaches `nb_threshold`.
-//! - `nba` (default): predicts with `nb` while its prequential correct weight
-//!   is at least `mc`'s, else `mc`. Inactive leaves always predict `mc`.
+//! - `adaptive` (default): predicts with `naive_bayes` while its prequential
+//!   correct weight is at least `majority`'s, else `majority`. Inactive leaves
+//!   always predict `majority`.
 //!
 //! **Per-group memory cap (`max_state_bytes`).** Default 256 KB, ceiling
 //! 64 MiB. Packed state bytes are `40 + 8C + 20B + (8C + 27)L + 40 k C A`
@@ -109,34 +110,35 @@ impl SplitCriterion {
 #[serde(rename_all = "snake_case")]
 pub enum LeafPrediction {
     /// Majority class proportions (`n_c / sum n`).
-    #[serde(rename = "mc")]
+    #[serde(rename = "majority")]
     MajorityClass,
     /// Gaussian naive Bayes over the leaf's feature observers (once weight >= `nb_threshold`).
-    #[serde(rename = "nb")]
+    #[serde(rename = "naive_bayes")]
     NaiveBayes,
-    /// Naive Bayes Adaptive: whichever of `nb` and `mc` has higher prequential correct weight.
+    /// Naive Bayes Adaptive: whichever of `naive_bayes` and `majority` has higher
+    /// prequential correct weight.
     #[default]
-    #[serde(rename = "nba")]
+    #[serde(rename = "adaptive")]
     NaiveBayesAdaptive,
 }
 
 impl LeafPrediction {
     pub fn name(self) -> &'static str {
         match self {
-            LeafPrediction::MajorityClass => "mc",
-            LeafPrediction::NaiveBayes => "nb",
-            LeafPrediction::NaiveBayesAdaptive => "nba",
+            LeafPrediction::MajorityClass => "majority",
+            LeafPrediction::NaiveBayes => "naive_bayes",
+            LeafPrediction::NaiveBayesAdaptive => "adaptive",
         }
     }
 
     pub fn parse(s: &str) -> Result<Self, String> {
         match s {
-            "mc" => Ok(LeafPrediction::MajorityClass),
-            "nb" => Ok(LeafPrediction::NaiveBayes),
-            "nba" => Ok(LeafPrediction::NaiveBayesAdaptive),
+            "majority" => Ok(LeafPrediction::MajorityClass),
+            "naive_bayes" => Ok(LeafPrediction::NaiveBayes),
+            "adaptive" => Ok(LeafPrediction::NaiveBayesAdaptive),
             other => Err(format!(
-                "leaf_prediction must be \"mc\", \"nb\" or \"nba\", but it is {other:?}. \
-                 Use one of those words."
+                "leaf_prediction must be \"majority\", \"naive_bayes\" or \"adaptive\", but it \
+                 is {other:?}. Use one of those words."
             )),
         }
     }
@@ -367,9 +369,9 @@ struct ClfLeaf {
     depth: u16,
     /// Total leaf weight at the last split attempt.
     last_split_attempt: f64,
-    /// Cumulative weight where majority-class predicted correctly (`nba`).
+    /// Cumulative weight where majority-class predicted correctly (`adaptive`).
     mc_correct: f64,
-    /// Cumulative weight where naive Bayes predicted correctly (`nba`).
+    /// Cumulative weight where naive Bayes predicted correctly (`adaptive`).
     nb_correct: f64,
     /// Whether this leaf is currently updating observers and eligible to split.
     active: bool,

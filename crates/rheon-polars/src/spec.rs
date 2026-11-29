@@ -62,7 +62,7 @@ mod vector_ar;
 pub use anomaly::{
     HalfSpaceTreesSpec, RandomCutForestSpec, half_space_trees_cfg, random_cut_forest_cfg,
 };
-pub use bandit::{BanditSpec, bandit_cfg, is_eps_greedy};
+pub use bandit::{BanditSpec, bandit_cfg, is_epsilon_greedy};
 pub use dependence::{DependenceSpec, dependence_cfg};
 pub use gmm::GmmSpec;
 pub use krls::{KrlsSpec, krls_cfg};
@@ -1688,7 +1688,7 @@ pub enum ModelKind {
         /// is off where the refit runs and 1 where it does not; `"inf"` is
         /// no cap.
         #[serde(default)]
-        step_cap: Option<Num>,
+        max_step: Option<Num>,
         /// The MiB the refit buffers of all this spec's groups may reserve:
         /// absent is [`REFIT_BUDGET_MIB`], `inf` no bound.
         #[serde(default)]
@@ -1813,11 +1813,11 @@ pub enum ModelKind {
         variance_targeting: Option<bool>,
         /// The rows the start fits; absent is 2,000.
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        start_rows: Option<usize>,
-        /// The start's span of the clock in place of `start_rows`: a number
+        warm_rows: Option<usize>,
+        /// The start's span of the clock in place of `warm_rows`: a number
         /// of the clock column's units, or a duration on a temporal clock.
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        start_span: Option<Span>,
+        warm_span: Option<Span>,
         /// The forecasts' horizons in rows, each a count (its fields
         /// labelled `h<n>`) or a `[name, count]` pair (labelled by the
         /// name): the variance `count − 1` rows past the row and the sum of
@@ -1831,7 +1831,7 @@ pub enum ModelKind {
         /// The multiply-adds a target's forecasts may take a row; absent is
         /// 2^20.
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        max_horizon_work: Option<u64>,
+        max_forecast_work: Option<u64>,
         /// The bytes a group's state may hold, the start's buffer included.
         /// Default 256 KB, at most 64 MiB.
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1869,25 +1869,26 @@ pub enum ModelKind {
         variance_targeting: Option<bool>,
         /// The rows the margins' start fits; absent is 2,000.
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        margin_start_rows: Option<usize>,
+        margin_warm_rows: Option<usize>,
         /// The margins' start as a span of the clock.
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        margin_start_span: Option<Span>,
-        /// `a`, given: held rather than estimated, with `b` (and `g`).
+        margin_warm_span: Option<Span>,
+        /// `alpha`, given: held rather than estimated, with `beta` (and
+        /// `gamma`).
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        a: Option<f64>,
-        /// `b`, given.
+        alpha: Option<f64>,
+        /// `beta`, given.
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        b: Option<f64>,
-        /// `g`, given, the asymmetric model's.
+        beta: Option<f64>,
+        /// `gamma`, given, the asymmetric model's.
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        g: Option<f64>,
+        gamma: Option<f64>,
         /// The rows the correlation's start fits; absent is 500.
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        start_rows: Option<usize>,
+        warm_rows: Option<usize>,
         /// The correlation's start as a span of the clock.
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        start_span: Option<Span>,
+        warm_span: Option<Span>,
         /// The bytes a group's state may hold, the starts' buffers
         /// included. Default 256 KB, at most 64 MiB.
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1924,10 +1925,11 @@ pub enum ModelKind {
         /// absent.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         lm_window_rows: Option<usize>,
-        /// The confidence of Lee and Mykland's flag, above 0 and below 1;
-        /// absent is 0.99. Skipped when absent.
+        /// The significance of Lee and Mykland's flag, above 0 and below 1
+        /// (its confidence is `1 - lm_alpha`); absent is 0.01. Skipped when
+        /// absent.
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        lm_confidence: Option<f64>,
+        lm_alpha: Option<f64>,
         /// The bytes a group's state may hold, a window's rows included:
         /// `window_rows` is checked against it here, `window_size` as the
         /// rows go in. Default 256 KB, at most 64 MiB. Skipped when absent.
@@ -2005,7 +2007,7 @@ pub enum ModelKind {
         max_state_bytes: Option<u64>,
     },
     /// Quantiles and tail means of each target column from a DDSketch
-    /// (`rheon_core::DdSketchModel`), relative to the value within `alpha`:
+    /// (`rheon_core::DdSketchModel`), relative to the value within `relative_accuracy`:
     /// one sketch a target per group, read at each of `quantiles` before the
     /// row is added. Per target and level, `q<level>_<target>` and
     /// `es<level>_<target>`; no `pred` or `coef`. No features; a
@@ -2016,7 +2018,7 @@ pub enum ModelKind {
         /// The relative accuracy, at least 1e-6 and below 1; absent is
         /// `tanh(1/128)`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        alpha: Option<f64>,
+        relative_accuracy: Option<f64>,
         /// The levels read, each above 0 and below 1, and not 0.5.
         quantiles: Vec<f64>,
         /// Keep the last this many rows of positive weight alone. Skipped
@@ -3411,7 +3413,7 @@ impl Spec {
             // A power is defined from the first row; nothing to wait for.
             ModelKind::Spectral(_) => 0.0,
             ModelKind::Dependence(_) => 0.0,
-            // Bandits act from the first row under their l2 prior; HST waits
+            // Bandits act from the first row under their ridge prior; HST waits
             // for its first tumbling window and RCF for its shingle buffer.
             ModelKind::Bandit(_) | ModelKind::HalfSpaceTrees(_) | ModelKind::RandomCutForest(_) => {
                 0.0

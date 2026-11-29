@@ -966,7 +966,7 @@ impl PyModelBank {
     /// is `"irf"`, `"orth_irf"`, `"fevd"`, `"stability"`, `"mean"`,
     /// `"order"` or `"causality"`.
     #[pyo3(signature = (
-        spec, group=None, table="irf", periods=10, se=false, caused=None, causing=None,
+        spec, group=None, table="irf", steps=10, se=false, caused=None, causing=None,
         kind=None
     ))]
     #[allow(clippy::too_many_arguments)]
@@ -975,7 +975,7 @@ impl PyModelBank {
         spec: usize,
         group: Option<Vec<Option<String>>>,
         table: &str,
-        periods: usize,
+        steps: usize,
         se: bool,
         caused: Option<Vec<String>>,
         causing: Option<Vec<String>>,
@@ -985,7 +985,7 @@ impl PyModelBank {
         let table =
             rheon_polars::rheon_core::VectorArTable::parse(table).map_err(PyValueError::new_err)?;
         let read = rheon_polars::VectorArRead {
-            periods,
+            steps,
             se,
             caused: caused.unwrap_or_default(),
             causing,
@@ -1846,13 +1846,13 @@ fn tdigest_tail_means(
 /// A store's buckets as `(key, weight)`, ascending by key.
 type Buckets = Vec<(i32, f64)>;
 
-/// The DDSketch's buckets after `values` (each of weight 1) at `alpha`: the
+/// The DDSketch's buckets after `values` (each of weight 1) at `relative_accuracy`: the
 /// positive store's and the negative store's `(key, weight)` pairs and the
 /// zero count, which the agreement test with the `ddsketch` package reads.
 #[pyfunction]
-fn ddsketch_buckets(values: Vec<f64>, alpha: f64) -> PyResult<(Buckets, Buckets, f64)> {
+fn ddsketch_buckets(values: Vec<f64>, relative_accuracy: f64) -> PyResult<(Buckets, Buckets, f64)> {
     use rheon_polars::rheon_core::{DdSketch, DdSketchMapping, DdSketchSlot};
-    let map = DdSketchMapping::new(alpha).map_err(PyValueError::new_err)?;
+    let map = DdSketchMapping::new(relative_accuracy).map_err(PyValueError::new_err)?;
     let mut d = DdSketch::default();
     for v in values.into_iter().filter(|v| v.is_finite()) {
         d.add(&map, DdSketchSlot::of(&map, v), 1.0, false);
@@ -1865,13 +1865,13 @@ fn ddsketch_buckets(values: Vec<f64>, alpha: f64) -> PyResult<(Buckets, Buckets,
 }
 
 /// The decayed DDSketch's positive buckets after `values` (each of weight
-/// 1, a clock step of 1 apart) at `alpha` and `half_life`, and the factor
+/// 1, a clock step of 1 apart) at `relative_accuracy` and `half_life`, and the factor
 /// each step multiplied by: the model's own decayed form, which the
 /// rounding-bound test holds against exact sums.
 #[pyfunction]
 fn ddsketch_decayed_buckets(
     values: Vec<f64>,
-    alpha: f64,
+    relative_accuracy: f64,
     half_life: f64,
 ) -> PyResult<(Buckets, f64)> {
     use rheon_polars::rheon_core::{
@@ -1880,7 +1880,7 @@ fn ddsketch_decayed_buckets(
     let decay = Decay::Halflife(half_life);
     let mut m = DdSketchModel::new(DdSketchModelCfg {
         n_targets: 1,
-        alpha,
+        relative_accuracy,
         levels: vec![0.25],
         window_rows: None,
         window_clock: None,
@@ -1898,31 +1898,31 @@ fn ddsketch_decayed_buckets(
     ))
 }
 
-/// The mapping's `gamma` and multiplier `ln 2 / ln gamma` at `alpha`, the
+/// The mapping's `gamma` and multiplier `ln 2 / ln gamma` at `relative_accuracy`, the
 /// two doubles its representatives are read from.
 #[pyfunction]
-fn ddsketch_mapping(alpha: f64) -> PyResult<(f64, f64)> {
-    let map =
-        rheon_polars::rheon_core::DdSketchMapping::new(alpha).map_err(PyValueError::new_err)?;
+fn ddsketch_mapping(relative_accuracy: f64) -> PyResult<(f64, f64)> {
+    let map = rheon_polars::rheon_core::DdSketchMapping::new(relative_accuracy)
+        .map_err(PyValueError::new_err)?;
     Ok((map.gamma(), map.multiplier()))
 }
 
-/// The representative of each of `keys` at `alpha`.
+/// The representative of each of `keys` at `relative_accuracy`.
 #[pyfunction]
-fn ddsketch_values(keys: Vec<i32>, alpha: f64) -> PyResult<Vec<f64>> {
-    let map =
-        rheon_polars::rheon_core::DdSketchMapping::new(alpha).map_err(PyValueError::new_err)?;
+fn ddsketch_values(keys: Vec<i32>, relative_accuracy: f64) -> PyResult<Vec<f64>> {
+    let map = rheon_polars::rheon_core::DdSketchMapping::new(relative_accuracy)
+        .map_err(PyValueError::new_err)?;
     Ok(keys.into_iter().map(|k| map.value(k)).collect())
 }
 
 /// The DDSketch's quantile and tail mean at each of `levels` after `values`
-/// of `weights` at `alpha`: the core's sketch itself, with no clock or
+/// of `weights` at `relative_accuracy`: the core's sketch itself, with no clock or
 /// group, which the agreement tests read.
 #[pyfunction]
 fn ddsketch_reads(
     values: Vec<f64>,
     weights: Vec<f64>,
-    alpha: f64,
+    relative_accuracy: f64,
     levels: Vec<f64>,
 ) -> PyResult<Vec<Option<(f64, f64)>>> {
     use rheon_polars::rheon_core::{DdSketch, DdSketchMapping, DdSketchSlot};
@@ -1932,7 +1932,7 @@ fn ddsketch_reads(
              weight a value.",
         ));
     }
-    let map = DdSketchMapping::new(alpha).map_err(PyValueError::new_err)?;
+    let map = DdSketchMapping::new(relative_accuracy).map_err(PyValueError::new_err)?;
     let mut d = DdSketch::default();
     for (v, w) in values.into_iter().zip(weights) {
         if v.is_finite() && w > 0.0 && w.is_finite() {

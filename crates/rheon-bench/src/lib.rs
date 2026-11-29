@@ -753,7 +753,7 @@ fn case_spec(id: &str) -> (Value, Shape) {
         "garch" => (
             json!({
                 "name": "m",
-                "model": {"type": "garch", "start_rows": 500},
+                "model": {"type": "garch", "warm_rows": 500},
                 "targets": ["y0"],
                 "features": [],
             }),
@@ -762,7 +762,7 @@ fn case_spec(id: &str) -> (Value, Shape) {
         "garch_figarch" => (
             json!({
                 "name": "m",
-                "model": {"type": "garch", "vol": "figarch", "start_rows": 2000, "max_state_bytes": 40000},
+                "model": {"type": "garch", "vol": "figarch", "warm_rows": 2000, "max_state_bytes": 40000},
                 "targets": ["y0"],
                 "features": [],
             }),
@@ -783,7 +783,7 @@ fn case_spec(id: &str) -> (Value, Shape) {
         "dcc_margins" => (
             json!({
                 "name": "m",
-                "model": {"type": "dcc", "asymmetric": true, "margin_start_rows": 300},
+                "model": {"type": "dcc", "asymmetric": true, "margin_warm_rows": 300},
                 "targets": ["y0", "y1", "y2"],
                 "features": [],
                 "half_life": "inf",

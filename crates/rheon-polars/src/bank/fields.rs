@@ -342,13 +342,13 @@ pub fn coef_fields(spec: &Spec) -> Vec<CoefField> {
     ) {
         return Vec::new();
     }
-    // dcc's `coef` is its parameters, `a`, `b` and the asymmetric model's
-    // `g`, one slot each and no target: `coef_a`.
+    // dcc's `coef` is its parameters, `alpha`, `beta` and the asymmetric
+    // model's `gamma`, one slot each and no target: `coef_alpha`.
     if let crate::ModelKind::Dcc { asymmetric, .. } = &spec.model {
         let names: &[&str] = if asymmetric.unwrap_or(false) {
-            &["a", "b", "g"]
+            &["alpha", "beta", "gamma"]
         } else {
-            &["a", "b"]
+            &["alpha", "beta"]
         };
         let mut out = Vec::new();
         for (suffix, d) in spec.decays().expect("validated") {
@@ -1572,10 +1572,10 @@ fn output_index_base(spec: &Spec) -> Vec<FieldMeta> {
         return fields;
     }
     // bandit recommends an arm and scores every arm (read before the row is
-    // learned), plus `p_arm` under policy="eps_greedy", `weight_sum`, and per-arm
+    // learned), plus `p_arm` under policy="epsilon_greedy", `weight_sum`, and per-arm
     // linear coefficients in `coef`.
     if let crate::ModelKind::Bandit(b) = &spec.model {
-        let eps = crate::spec::is_eps_greedy(b);
+        let eps = crate::spec::is_epsilon_greedy(b);
         let n_slots = 2 + b.arms.len() + usize::from(eps);
         let reward = &spec.targets[0];
         let mut fields = Vec::new();
@@ -1769,7 +1769,11 @@ fn output_index_base(spec: &Spec) -> Vec<FieldMeta> {
     // each named term of the returns before the row, then their count `n_kish`;
     // then `n_eff`. No `coef`.
     if let crate::ModelKind::PowerVariation { terms, .. } = &spec.model {
-        let names: Vec<&str> = terms.iter().map(|t| t.name.as_str()).chain(["n_kish"]).collect();
+        let names: Vec<&str> = terms
+            .iter()
+            .map(|t| t.name.as_str())
+            .chain(["n_kish"])
+            .collect();
         let n_slots = names.len();
         let mut fields = Vec::new();
         for (mi, (suffix, d)) in decays.iter().enumerate() {

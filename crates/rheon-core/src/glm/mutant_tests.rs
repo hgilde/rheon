@@ -113,7 +113,7 @@ fn two_target_model() -> Glm {
         n_targets: 2,
         decay: Decay::Lam(0.5),
         refit_rows: 0,
-        step_cap: 1.0,
+        max_step: 1.0,
         ..cfg_of(GlmFamily::Poisson, 1, 0)
     })
     .unwrap()
@@ -146,7 +146,7 @@ fn a_solve_that_fails_in_a_learned_row_is_counted() {
     let mut m = Glm::new(GlmCfg {
         ridge: 1e-300,
         refit_rows: 0,
-        step_cap: 1.0,
+        max_step: 1.0,
         ..cfg_of(GlmFamily::Poisson, 1, 0)
     })
     .unwrap();
