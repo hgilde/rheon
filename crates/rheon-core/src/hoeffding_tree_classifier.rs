@@ -752,13 +752,19 @@ impl HoeffdingTreeClassifier {
         ) <= self.cfg.cap()
     }
 
-    fn recheck_interval(&self) -> u64 {
-        let grace = self.cfg.grace_period.ceil().max(1.0);
-        let gp = if grace >= u64::MAX as f64 {
+    /// `ceil(grace_period)` as a row count, at least 1: the factor every
+    /// recheck interval is a multiple of.
+    fn recheck_grace(cfg: &HoeffdingTreeClassifierCfg) -> u64 {
+        let grace = cfg.grace_period.ceil().max(1.0);
+        if grace >= u64::MAX as f64 {
             u64::MAX
         } else {
             grace as u64
-        };
+        }
+    }
+
+    fn recheck_interval(&self) -> u64 {
+        let gp = Self::recheck_grace(&self.cfg);
         let active = self.leaves.iter().filter(|l| l.active).count().max(1) as u64;
         gp.saturating_mul(active).max(1)
     }
@@ -996,7 +1002,13 @@ impl OnlineModel for HoeffdingTreeClassifier {
         };
         self.labeled_weight += weight;
         self.rows_learned += 1;
-        if self.leaves.iter().any(|l| l.capped)
+        // The interval is `grace * active` (saturating), so a row count it
+        // divides is a multiple of `grace`: that cheap test first, and the
+        // leaves read only on those rows, not on every one.
+        if self
+            .rows_learned
+            .is_multiple_of(Self::recheck_grace(&self.cfg))
+            && self.leaves.iter().any(|l| l.capped)
             && self.rows_learned.is_multiple_of(self.recheck_interval())
         {
             self.enforce_cap();

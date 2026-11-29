@@ -325,13 +325,19 @@ impl RegTree {
         reg_struct_bytes(self.leaves.len() + 1, self.branches.len() + 1) <= tree_cap
     }
 
-    fn recheck_interval(&self, cfg: &HoeffdingTreeRegressorCfg) -> u64 {
+    /// `ceil(grace_period)` as a row count, at least 1: the factor every
+    /// recheck interval is a multiple of.
+    fn recheck_grace(cfg: &HoeffdingTreeRegressorCfg) -> u64 {
         let grace = cfg.grace_period.ceil().max(1.0);
-        let gp = if grace >= u64::MAX as f64 {
+        if grace >= u64::MAX as f64 {
             u64::MAX
         } else {
             grace as u64
-        };
+        }
+    }
+
+    fn recheck_interval(&self, cfg: &HoeffdingTreeRegressorCfg) -> u64 {
+        let gp = Self::recheck_grace(cfg);
         let active = self.leaves.iter().filter(|l| l.active).count().max(1) as u64;
         gp.saturating_mul(active).max(1)
     }
@@ -371,7 +377,11 @@ impl RegTree {
     fn learn(&mut self, x: &[f64], y: f64, w: f64, cfg: &HoeffdingTreeRegressorCfg, tree_cap: u64) {
         self.target_weight += w;
         self.rows_learned += 1;
-        if self.leaves.iter().any(|l| l.capped)
+        // The interval is `grace * active` (saturating), so a row count it
+        // divides is a multiple of `grace`: that cheap test first, and the
+        // leaves read only on those rows, not on every one.
+        if self.rows_learned.is_multiple_of(Self::recheck_grace(cfg))
+            && self.leaves.iter().any(|l| l.capped)
             && self.rows_learned.is_multiple_of(self.recheck_interval(cfg))
         {
             self.enforce_cap(cfg, tree_cap);
