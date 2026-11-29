@@ -1190,7 +1190,7 @@ STATE_READS: dict[str, frozenset[str]] = {
     "ewm_moments": frozenset({"var"}),
     # A variance and its forecast read the state alone; the standardized
     # residual reads the row's own target.
-    "garch": frozenset({"variance_y", "variance_h5_y", "variance_sum_h5_y"}),
+    "garch": frozenset({"var_y", "var_h5_y", "var_sum_h5_y"}),
     # The pairs' correlations read the state alone; the log-density reads
     # the row's own targets.
     "dcc": frozenset({"corr_y_x0"}),
@@ -1198,18 +1198,18 @@ STATE_READS: dict[str, frozenset[str]] = {
     # Mykland's statistic and its flag read the row's own return.
     "realized": frozenset({"rv_y", "bv_y", "tv_y", "tq_y", "bns_y"}),
     # Every term and the count read the state alone.
-    "power_variation": frozenset({"rv_y", "lrv_y", "n_y"}),
+    "power_variation": frozenset({"rv_y", "lrv_y", "n_kish_y"}),
     # Each level and its tail mean read the digest alone.
     "tdigest": frozenset({"q0.05_y", "q0.25_y", "q0.95_y", "es0.05_y", "es0.25_y", "es0.95_y"}),
     # Each level and its tail mean read the sketch alone.
     "ddsketch": frozenset({"q0.05_y", "q0.25_y", "q0.95_y", "es0.05_y", "es0.25_y", "es0.95_y"}),
     # Its power reads the state alone.
-    "spectral": frozenset({"power_y_p0", "power_y_p1"}),
+    "spectral": frozenset({"power_p0_y", "power_p1_y"}),
     # Its dependence measures read the state alone.
     "dependence": frozenset({"mi_x0_y", "mi_x1_y"}),
     # One component (`kind_spec`): the most responsible is it, at 1, once
     # started, whatever the row.
-    "gmm": frozenset({"cluster", "membership_0"}),
+    "gmm": frozenset({"cluster", "p_0"}),
     "hmm": frozenset(
         {"filtered_state0", "filtered_state1", "predicted_state0", "predicted_state1", "state"}
     ),

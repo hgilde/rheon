@@ -1686,16 +1686,16 @@ coef = { budget = 86.125 }
 learned_clock = { budget = 8.125 }
 scored_clock = { budget = 8.0 }
 settled_frac = { budget = 8.125 }
-std_resid_y = { budget = 8.125 }
-std_resid_z = { budget = 8.125 }
-variance_y = { budget = 8.125 }
-variance_z = { budget = 8.125 }
+zscore_y = { budget = 8.125 }
+zscore_z = { budget = 8.125 }
+var_y = { budget = 8.125 }
+var_z = { budget = 8.125 }
 weight_sum = { budget = 8.0 }
 withheld_reason = { budget = 1.125 }
-variance_h3_y = { budget = 8.125 }
-variance_h3_z = { budget = 8.125 }
-variance_sum_h3_y = { budget = 8.125 }
-variance_sum_h3_z = { budget = 8.125 }
+var_h3_y = { budget = 8.125 }
+var_h3_z = { budget = 8.125 }
+var_sum_h3_y = { budget = 8.125 }
+var_sum_h3_z = { budget = 8.125 }
 
 [memory.dcc]
 coef = { budget = 31.525 }
@@ -1706,9 +1706,9 @@ learned_clock = { budget = 8.125 }
 loglik = { budget = 8.125 }
 scored_clock = { budget = 8.0 }
 settled_frac = { budget = 8.0 }
-variance_x0 = { budget = 8.125 }
-variance_y = { budget = 8.125 }
-variance_z = { budget = 8.125 }
+var_x0 = { budget = 8.125 }
+var_y = { budget = 8.125 }
+var_z = { budget = 8.125 }
 weight_sum = { budget = 8.0 }
 withheld_reason = { budget = 1.0 }
 
@@ -1758,8 +1758,8 @@ bv_z = { budget = 8.125 }
 learned_clock = { budget = 8.125 }
 lrv_y = { budget = 8.0 }
 lrv_z = { budget = 8.0 }
-n_y = { budget = 8.0 }
-n_z = { budget = 8.0 }
+n_kish_y = { budget = 8.0 }
+n_kish_z = { budget = 8.0 }
 rv_y = { budget = 8.0 }
 rv_z = { budget = 8.0 }
 scored_clock = { budget = 8.0 }
@@ -1890,10 +1890,10 @@ se_coef = { budget = 100.6623 }
 
 [memory.spectral]
 learned_clock = { budget = 8.125 }
-power_y_p0 = { budget = 8.125 }
-power_y_p1 = { budget = 8.125 }
-power_z_p0 = { budget = 8.125 }
-power_z_p1 = { budget = 8.125 }
+power_p0_y = { budget = 8.125 }
+power_p1_y = { budget = 8.125 }
+power_p0_z = { budget = 8.125 }
+power_p1_z = { budget = 8.125 }
 scored_clock = { budget = 8.0 }
 settled_frac = { budget = 8.0 }
 weight_sum = { budget = 8.0 }
@@ -2139,7 +2139,7 @@ withheld_reason = { budget = 1.125 }
 arm = { budget = 1.0 }
 coef = { budget = 54.205 }
 learned_clock = { budget = 8.125 }
-prob = { budget = 8.0 }
+p_arm = { budget = 8.0 }
 score = { budget = 8.0 }
 score_down = { budget = 8.0 }
 score_up = { budget = 8.0 }
@@ -2153,8 +2153,8 @@ cluster = { budget = 8.125 }
 coef = { budget = 54.1882 }
 dist = { budget = 8.125 }
 learned_clock = { budget = 8.125 }
-log_density = { budget = 8.125 }
-membership_0 = { budget = 8.125 }
+loglik = { budget = 8.125 }
+p_0 = { budget = 8.125 }
 scored_clock = { budget = 8.0 }
 settled_frac = { budget = 8.0 }
 weight_sum = { budget = 8.0 }

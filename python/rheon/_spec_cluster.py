@@ -466,11 +466,11 @@ def gmm(
 
     ``cluster``
         The most responsible component, an integer from 0.
-    ``log_density``
+    ``loglik``
         The row's log-density under the mixture, ``log f(x)``.
     ``dist``
         The row's Mahalanobis distance to ``cluster``'s component.
-    ``membership_<j>``
+    ``p_<j>``
         Component ``j``'s responsibility for the row, from 0; they sum to 1.
     ``weight_sum``
         The weight the model has accumulated before the row and before the

@@ -288,14 +288,14 @@ is present, that is the weight of the rows it learned from. The
 per target, give `min_weight` a list.
 
 **`emit_target_weight=True` writes the weight each target's gate reads, as
-`weight_<target>` beside `weight_sum`.** A row whose target is null teaches
+`weight_sum_<target>` beside `weight_sum`.** A row whose target is null teaches
 that target nothing, so it adds to `weight_sum` and not to that target's
 weight. A row can then show `weight_sum` above `min_weight` together with
-`withheld_reason = "below_min_weight"`, and `weight_<target>` is the number
+`withheld_reason = "below_min_weight"`, and `weight_sum_<target>` is the number
 below the floor. It has `weight_sum`'s meaning: the weight before the row and
 before its own decay, inside the window under one. Every model with a target
 keeps a weight per target, except `seqtest`, `hawkes` and `dcc`. Those three
-gate every target on the shared weight, so their `weight_<target>` is
+gate every target on the shared weight, so their `weight_sum_<target>` is
 `weight_sum`. A model with no target, and `marginal`, which writes no
 prediction to withhold, refuse the switch. To keep a row out of the learning
 without dropping it, give it weight 0 in the `weight` column, which is the
@@ -343,7 +343,7 @@ readiness fields:
 | field | on | what it holds |
 |---|---|---|
 | `settled_frac` | every model but `marginal`, `rcov` and `audit` | how far the model has come toward its steady state under decay |
-| `withheld_reason` | every model but `marginal`, `rcov` and `audit` | why `pred_y` is null, or null when it is not: `below_min_settled_frac`, `below_min_weight`, `above_max_error_inflation`, `below_warm_rows` (the rows `kmeans`, `hmm` and `bocpd` hold to seed themselves from, the rows `garch` buffers for a target's start, the rows a `holt` heuristic start holds, the rows before `kalman` has sized any of a target's coefficients, standardized with no intercept, and the rows before `deco`'s standardizer holds more than five effective rows, while it has no level), `ill_conditioned` (an `ewridge` fit whose normal equations are too nearly singular to keep a digit), `unstable_rate` (an `sgd` target whose learning rate is past its stability bound, so the fit diverges), `not_identified` (a `garch` start whose rows do not tell its variance process from a constant variance, an `isotonic` fit read at a feature beyond the rows before it, or a `krls` fit before its first learned row or after a clock window empties), `scale_ratio_moved` (a `corrchange` flag withheld on a span whose two columns' scale ratio moved), `not_separated` (a `pca` component the data does not yet tell apart from a neighbor, or a `gmm` start whose components do not beat one fewer by `delta_bic`), `level_beyond_sample` (a `tdigest` or `ddsketch` level past what the rows before it identify, `input_negative` (a `garch` row under GARCH or GJR whose input is below 0, `target_not_positive` (a multiplicative `holt` season's row predicted and not learned, its target or its update 0 or below: the one reason beside a prediction, and in that form's `enum` alone), `not_converged` (a `gmm` start whose fit still moves between tries) or `above_max_state_bytes` (a `gmm` buffer at its bound with no start), in that order of precedence; the last two are in a `gmm` spec's `Enum` alone |
+| `withheld_reason` | every model but `marginal`, `rcov` and `audit` | why `pred_y` is null, or null when it is not: `below_min_settled_frac`, `below_min_weight`, `above_max_error_inflation`, `below_warm_rows` (the rows `kmeans`, `hmm` and `bocpd` hold to seed themselves from, the rows `garch` buffers for a target's start, the rows a `holt` heuristic start holds, the rows before `kalman` has sized any of a target's coefficients, standardized with no intercept, and the rows before `deco`'s standardizer holds more than five effective rows, while it has no level), `ill_conditioned` (an `ewridge` fit whose normal equations are too nearly singular to keep a digit), `unstable_rate` (an `sgd` target whose learning rate is past its stability bound, so the fit diverges), `not_identified` (a `garch` start whose rows do not tell its variance process from a constant variance, an `isotonic` fit read at a feature beyond the rows before it, or a `krls` fit before its first learned row or after a clock window empties), `scale_ratio_moved` (a `corrchange` flag withheld on a span whose two columns' scale ratio moved), `not_separated` (a `pca` component the data does not yet tell apart from a neighbor, or a `gmm` start whose components do not beat one fewer by `delta_bic`), `level_beyond_sample` (a `tdigest` or `ddsketch` level past what the rows before it identify, `feature_negative` (a `garch` row under GARCH or GJR whose input is below 0, `target_not_positive` (a multiplicative `holt` season's row predicted and not learned, its target or its update 0 or below: the one reason beside a prediction, and in that form's `enum` alone), `not_converged` (a `gmm` start whose fit still moves between tries) or `above_max_state_bytes` (a `gmm` buffer at its bound with no start), in that order of precedence; the last two are in a `gmm` spec's `Enum` alone |
 | `error_inflation_y` | `ewridge`, `rls`, `kalman`, under `emit_error_inflation` | the row's own estimation variance over the noise: high on a row leaning on a direction the data never showed, at one triangular solve a row |
 | `support_coef` | `ewridge`, `huber`, `quantile`, beside `coef` | each coefficient's data share, `1 - ridge * (S^-1)_jj` on the system the solve inverts. A duplicated pair of features reads 0.5 each |
 | `se_coef` | `ewridge`, `rls`, `kalman`, under `emit_se_coef`, beside `coef` | each coefficient's standard error in its own units: `sigma` times the fit's own covariance, `kalman`'s posterior exactly. A report, not a gate; it errs large in warm-up and under a ridge |
@@ -4239,7 +4239,7 @@ pl.DataFrame({"y": y}).write_parquet("hourly.parquet")
 spec = rp.spec.spectral("s", targets=["y"], periods=[24.0, 10.0], half_life=float("inf"))
 out = pl.scan_parquet("hourly.parquet").rheon.fit_predict([spec]).collect()
 last = out["s"][-1]
-print(f"24 h: {last['power_y_p0']:.1f}, 10 h: {last['power_y_p1']:.1f}")
+print(f"24 h: {last['power_p0_y']:.1f}, 10 h: {last['power_p1_y']:.1f}")
 ```
 
 ```text
@@ -4330,7 +4330,7 @@ before, such as a realized variance, to make it known before the return
 it explains; `rugarch`'s `external.regressors` read the same row. Under
 GARCH and GJR each `π` is at least 0 and an input must be at least 0, so
 the variance stays positive. A row whose input is below 0 reports nothing,
-`withheld_reason` `input_negative`, and is learned as a row of weight 0,
+`withheld_reason` `feature_negative`, and is learned as a row of weight 0,
 as a row with a null feature is. Under EGARCH the input enters the
 log-variance, and `π` and the input take any sign. Each `π`'s sensitivity
 is the filter's own recursion driven by the input, `∂s_t/∂π = x_t + β
@@ -4460,14 +4460,14 @@ target.
 
 `forecast_rows` asks for the variance further ahead. Each horizon is a count of
 rows `h` from the row read, its own included. It gives the variance `h − 1`
-rows past this one, `variance_h<h>_<t>`, and the sum of the variances over
-those `h` rows, `variance_sum_h<h>_<t>`. That sum is the variance of the
+rows past this one, `var_h<h>_<t>`, and the sum of the variances over
+those `h` rows, `var_sum_h<h>_<t>`. That sum is the variance of the
 `h`-row return, the quantity an option's implied variance over the same span
 is set beside.
-Horizon 1 is `variance_<t>` itself, the same number. Both are read before the
+Horizon 1 is `var_<t>` itself, the same number. Both are read before the
 row is learned, from the rows before it, so a forecast never reads a row it
 forecasts. A dict names the horizons, `forecast_rows={"week": 5, "month": 21}`
-giving `variance_month_<t>`.
+giving `var_month_<t>`.
 
 The recursion runs ahead from the row's variance, each later row's `e²`
 read as its variance and GJR's asymmetric term as half of it, as `arch`'s
@@ -4967,7 +4967,7 @@ names its fields:
   The sum of squares at two scales is what two-scale realized variance is
   composed from: `sub_K - (n̄_K / n̄_J) sub_J`, `n̄_K = (n - K + 1) / K`.
 
-Each target reports `n` beside its terms, the count of returns they are of:
+Each target reports `n_kish` beside its terms, the count of returns they are of:
 Kish's effective count `(Σ w)² / Σ w²` of their weights, decayed or in the
 window, which is the count at equal weights. No term carries a
 small-sample factor such as `n/(n - h)`; divide or multiply in Polars
@@ -6734,7 +6734,7 @@ posterior draw `alpha · R_a⁻¹ eps_a` in `O(d²)` time per arm. Because
 constant moves the fit against `l2`, as in `rls`.
 
 **Outputs.** Writes `arm` (an `Enum` of `arms`), `score`, one `score_<arm>`
-per arm in `arms` order, `prob` (under `policy="eps_greedy"` only),
+per arm in `arms` order, `p_arm` (under `policy="eps_greedy"` only),
 `weight_sum`, `settled_frac`, `withheld_reason`, and `coef` (flattened per
 arm in `arms` order, `[intercept] + features`, indexed by `(arm, term)` in
 `rp.spec.coef_index`).

@@ -1217,7 +1217,7 @@ fn the_garch_specs_start_on_every_clock() {
             let spec = spec_of(&spec_text(name, model, rest, clock));
             let (out, _) = run(&spec, &with_df);
             let v = out
-                .column("variance_yg")
+                .column("var_yg")
                 .unwrap()
                 .as_materialized_series()
                 .clone();

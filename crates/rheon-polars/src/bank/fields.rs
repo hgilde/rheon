@@ -43,7 +43,7 @@ pub struct FieldMeta {
     pub lag: Option<usize>,
     /// The principal component an `ew_cov` `pc<j>_*` field is about, or a
     /// `spectral` field's period, by its place in `periods`, or the
-    /// mixture component a `gmm` `membership_<j>` is about; `None` for
+    /// mixture component a `gmm` `p_<j>` is about; `None` for
     /// every other field.
     pub component: Option<usize>,
     /// The hidden state an `hmm` posterior is about, `filtered_state<s>`
@@ -161,7 +161,7 @@ pub(super) enum Source {
     SmoothedStateList(usize),
     SmoothedForList(usize),
     LamSelected(usize),
-    /// `weight_<target>` under `emit_target_weight`: the weight the
+    /// `weight_sum_<target>` under `emit_target_weight`: the weight the
     /// target's `min_weight` gate read, per instance and target, laid out
     /// like `LamSelected` in the `target_weight` buffer (docs/PLAN.md task
     /// 568).
@@ -836,7 +836,7 @@ pub fn output_index(spec: &Spec) -> Vec<FieldMeta> {
                 if spec.emit_target_weight {
                     for (t_i, t) in spec.targets.iter().enumerate() {
                         fields.push(like(
-                            FieldMeta::new(format!("weight_{t}{suffix}"), "weight")
+                            FieldMeta::new(format!("weight_sum_{t}{suffix}"), "weight_sum")
                                 .target(t)
                                 .src(Source::TargetWeight(mi * spec.m() + t_i)),
                         ));
@@ -1308,8 +1308,8 @@ fn output_index_base(spec: &Spec) -> Vec<FieldMeta> {
                 } else {
                     Source::Stat(at)
                 };
-                let (kind, component) = match l.strip_prefix("membership_") {
-                    Some(j) => ("membership", j.parse().ok()),
+                let (kind, component) = match l.strip_prefix("p_") {
+                    Some(j) => ("p", j.parse().ok()),
                     None => (l.as_str(), None),
                 };
                 let mut m = FieldMeta::new(format!("{l}{suffix}"), kind)
@@ -1572,7 +1572,7 @@ fn output_index_base(spec: &Spec) -> Vec<FieldMeta> {
         return fields;
     }
     // bandit recommends an arm and scores every arm (read before the row is
-    // learned), plus `prob` under policy="eps_greedy", `weight_sum`, and per-arm
+    // learned), plus `p_arm` under policy="eps_greedy", `weight_sum`, and per-arm
     // linear coefficients in `coef`.
     if let crate::ModelKind::Bandit(b) = &spec.model {
         let eps = crate::spec::is_eps_greedy(b);
@@ -1609,7 +1609,7 @@ fn output_index_base(spec: &Spec) -> Vec<FieldMeta> {
             }
             if eps {
                 fields.push(over(
-                    FieldMeta::new(format!("prob{suffix}"), "prob")
+                    FieldMeta::new(format!("p_arm{suffix}"), "p_arm")
                         .decay(suffix, d)
                         .target(reward)
                         .src(Source::Stat(mi * n_slots + 2 + b.arms.len())),
@@ -1694,7 +1694,7 @@ fn output_index_base(spec: &Spec) -> Vec<FieldMeta> {
             if margins {
                 for t in &spec.targets {
                     fields.push(
-                        FieldMeta::new(format!("variance_{t}{suffix}"), "variance")
+                        FieldMeta::new(format!("var_{t}{suffix}"), "var")
                             .decay(suffix, d)
                             .target(t)
                             .src(Source::Stat(at)),
@@ -1766,10 +1766,10 @@ fn output_index_base(spec: &Spec) -> Vec<FieldMeta> {
         return fields;
     }
     // power_variation predicts no target's value: per instance and target,
-    // each named term of the returns before the row, then their count `n`;
+    // each named term of the returns before the row, then their count `n_kish`;
     // then `n_eff`. No `coef`.
     if let crate::ModelKind::PowerVariation { terms, .. } = &spec.model {
-        let names: Vec<&str> = terms.iter().map(|t| t.name.as_str()).chain(["n"]).collect();
+        let names: Vec<&str> = terms.iter().map(|t| t.name.as_str()).chain(["n_kish"]).collect();
         let n_slots = names.len();
         let mut fields = Vec::new();
         for (mi, (suffix, d)) in decays.iter().enumerate() {
@@ -1849,26 +1849,26 @@ fn output_index_base(spec: &Spec) -> Vec<FieldMeta> {
             for (t_i, t) in spec.targets.iter().enumerate() {
                 let at = |slot: usize| base + t_i * n_slots + slot;
                 fields.push(
-                    FieldMeta::new(format!("variance_{t}{suffix}"), "variance")
+                    FieldMeta::new(format!("var_{t}{suffix}"), "var")
                         .decay(suffix, d)
                         .target(t)
                         .src(Source::Stat(at(0))),
                 );
                 fields.push(
-                    FieldMeta::new(format!("std_resid_{t}{suffix}"), "std_resid")
+                    FieldMeta::new(format!("zscore_{t}{suffix}"), "zscore")
                         .decay(suffix, d)
                         .target(t)
                         .src(Source::Stat(at(1))),
                 );
                 for (k, l) in labels.iter().enumerate() {
                     fields.push(
-                        FieldMeta::new(format!("variance_{l}_{t}{suffix}"), "variance_at")
+                        FieldMeta::new(format!("var_{l}_{t}{suffix}"), "var_at")
                             .decay(suffix, d)
                             .target(t)
                             .src(Source::Stat(at(2 + 2 * k))),
                     );
                     fields.push(
-                        FieldMeta::new(format!("variance_sum_{l}_{t}{suffix}"), "variance_sum")
+                        FieldMeta::new(format!("var_sum_{l}_{t}{suffix}"), "var_sum")
                             .decay(suffix, d)
                             .target(t)
                             .src(Source::Stat(at(3 + 2 * k))),
@@ -1929,7 +1929,7 @@ fn output_index_base(spec: &Spec) -> Vec<FieldMeta> {
             let base = mi * spec.targets.len() * n_slots;
             for (t_i, t) in spec.targets.iter().enumerate() {
                 for k in 0..n_slots {
-                    let mut m = FieldMeta::new(format!("power_{t}_p{k}{suffix}"), "power")
+                    let mut m = FieldMeta::new(format!("power_p{k}_{t}{suffix}"), "power")
                         .decay(suffix, d)
                         .target(t)
                         .src(Source::Stat(base + t_i * n_slots + k));

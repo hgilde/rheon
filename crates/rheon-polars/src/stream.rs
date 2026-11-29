@@ -860,7 +860,7 @@ impl OwnWait {
 /// `not_separated` last (PLAN 505), `pca`'s wait for components whose eigenvalues
 /// the rows have not yet told apart; `level_beyond_sample` after it (task
 /// 544), a `tdigest` or `ddsketch` level its rows do not identify yet;
-/// `input_negative` after that (PLAN 559), a GARCH-X row under GARCH or GJR
+/// `feature_negative` after that (PLAN 559), a GARCH-X row under GARCH or GJR
 /// whose input is below 0, which its variance equation cannot read.
 /// An `isotonic` fit read at a feature outside the range of the rows
 /// learned, or before any, is `not_identified` (PLAN 573): the rows do not
@@ -879,7 +879,7 @@ pub const WITHHELD_REASONS: [&str; 12] = [
     "scale_ratio_moved",
     "not_separated",
     "level_beyond_sample",
-    "input_negative",
+    "feature_negative",
     "target_not_positive",
 ];
 

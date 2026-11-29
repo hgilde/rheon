@@ -1214,7 +1214,7 @@ fn since_2_0_first() -> (Vec<u8>, DataFrame) {
     let mut bank = Bank::new(since_2_0_specs()).unwrap();
     let cols = bank.fit_predict(&df.slice(0, SINCE_SPLIT)).unwrap();
     let vol = cols[0].as_materialized_series().struct_().unwrap().clone();
-    let reported = vol.field_by_name("variance_r").unwrap();
+    let reported = vol.field_by_name("var_r").unwrap();
     let reported = reported.f64().unwrap();
     let g = df.column("g").unwrap().str().unwrap();
     let started = |group: &str| {

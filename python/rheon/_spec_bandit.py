@@ -80,7 +80,7 @@ def bandit(
              - chooses a uniformly random arm with probability ``epsilon``
                and the greedy arm ``argmax_a x' theta_a`` with probability
                ``1 - epsilon``; emits the exact selection probability in
-               ``prob``
+               ``p_arm``
     ``alpha``
         Exploration multiplier (at least 0) for ``"linucb"`` and ``"lints"``.
         Default ``1.0`` for those policies; ``0.0`` recovers pure greedy
@@ -116,7 +116,7 @@ def bandit(
         One per arm in ``arms`` order: the arm's UCB score (``"linucb"``),
         Thompson sample (``"lints"``), or greedy mean reward
         (``"eps_greedy"``).
-    ``prob``
+    ``p_arm``
         Present only under ``policy="eps_greedy"``: the exact selection
         probability of the recommended arm (``1 - epsilon + epsilon / K`` for
         the greedy arm, ``epsilon / K`` for a non-greedy exploratory arm).

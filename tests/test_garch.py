@@ -79,12 +79,12 @@ def _reports_in_every_group(out: pl.DataFrame, df: pl.DataFrame) -> None:
     it are of numbers, not of the nulls of a start that never came."""
     m = out.unnest("m") if "m" in out.columns else out
     counts = (
-        m.select("variance_y")
+        m.select("var_y")
         .with_columns(df["g"])
         .group_by("g")
-        .agg(pl.col("variance_y").is_not_null().sum())
+        .agg(pl.col("var_y").is_not_null().sum())
     )
-    assert counts["variance_y"].min() > 0, counts.sort("g").rows()
+    assert counts["var_y"].min() > 0, counts.sort("g").rows()
 
 
 def _next_variance(vol: str, th: list[float], y: float, s: float) -> float:
@@ -126,7 +126,7 @@ def test_the_variance_is_the_recursion_at_the_reported_parameters(kw):
     n = 2400 if kw.get("variance_targeting") else 1600
     df = pl.DataFrame({"y": _returns(n, 9, gamma)})
     out = _out(_spec(coef_every=0, **kw), df)
-    y, s = df["y"].to_numpy(), out["variance_y"].to_numpy()
+    y, s = df["y"].to_numpy(), out["var_y"].to_numpy()
     coef = out["coef"].to_list()
     width = {"garch": 3, "gjr": 4, "egarch": 4}[vol] + {"t": 1, "skewt": 2}.get(kw.get("dist"), 0)
     checked = 0
@@ -151,7 +151,7 @@ def test_figarch_is_its_weights_over_the_squared_returns():
     out = _out(
         _spec(vol="figarch", truncation=m, start_rows=2000, coef_every=0), pl.DataFrame({"y": y})
     )
-    s, coef = out["variance_y"].to_numpy(), out["coef"].to_list()
+    s, coef = out["var_y"].to_numpy(), out["coef"].to_list()
     for t in (2100, 2250, 2398):
         om, phi, d, beta = coef[t]
         lam = figarch_weights(np.array([phi, d, beta]), 1, 1, m)
@@ -172,13 +172,13 @@ def test_a_rows_variance_is_read_before_the_row():
             pl.when(pl.int_range(1000) == 900).then(9.0).otherwise(pl.col("y")).alias("y")
         ),
     )
-    assert a["variance_y"][:901].equals(b["variance_y"][:901])
-    assert a["std_resid_y"][900] != b["std_resid_y"][900]
-    assert a["variance_y"][901] != b["variance_y"][901]
+    assert a["var_y"][:901].equals(b["var_y"][:901])
+    assert a["zscore_y"][900] != b["zscore_y"][900]
+    assert a["var_y"][901] != b["var_y"][901]
     # nothing before the start, a number on every row from it
-    n0 = int(np.argmax(a["variance_y"].is_not_null().to_numpy()))
+    n0 = int(np.argmax(a["var_y"].is_not_null().to_numpy()))
     assert 100 <= n0 <= 900, n0
-    assert a["variance_y"][:n0].is_null().all() and a["variance_y"][n0:].is_not_null().all()
+    assert a["var_y"][:n0].is_null().all() and a["var_y"][n0:].is_not_null().all()
 
 
 @pytest.mark.parametrize(
@@ -253,13 +253,13 @@ def test_a_zero_weight_row_steps_no_recursion(kw):
     thin = _out(s, df.filter(pl.Series(keep)))
     labels = [f"h{h}" for h in kw["forecast_rows"]]
     forecasts = [f"variance{p}_{h}_y" for h in labels for p in ("", "_sum")]
-    for f in ("variance_y", "std_resid_y", "coef", *forecasts):
+    for f in ("var_y", "zscore_y", "coef", *forecasts):
         assert full[f].filter(pl.Series(keep)).equals(thin[f], null_equal=True), f
     read = full.filter(pl.Series(~keep))
-    assert read["variance_y"].drop_nulls().len() > 20, "such a row is still read"
+    assert read["var_y"].drop_nulls().len() > 20, "such a row is still read"
     # a row that is not learned reads the forecasts of the next learned row
     for i in np.flatnonzero(~keep[:-1] & keep[1:])[:50]:
-        if full["variance_y"][int(i)] is None:
+        if full["var_y"][int(i)] is None:
             continue
         for f in forecasts:
             assert full[f][int(i)] == full[f][int(i) + 1], (f, i)
@@ -274,9 +274,9 @@ def test_a_weight_scales_nothing_but_the_weight():
     b = _out(s, df.with_columns(pl.col("w") * 2.0))
     # the same rows report, and they are numbers: `assert_allclose` passes
     # NaN against NaN, so a start that never came would pass it too
-    assert a["variance_y"].is_null().equals(b["variance_y"].is_null())
-    assert a["variance_y"].is_not_null().sum() > 300
-    np.testing.assert_allclose(a["variance_y"].to_numpy(), b["variance_y"].to_numpy(), rtol=1e-9)
+    assert a["var_y"].is_null().equals(b["var_y"].is_null())
+    assert a["var_y"].is_not_null().sum() > 300
+    np.testing.assert_allclose(a["var_y"].to_numpy(), b["var_y"].to_numpy(), rtol=1e-9)
     np.testing.assert_allclose(b["weight_sum"].to_numpy(), 2 * a["weight_sum"].to_numpy())
 
 
@@ -294,23 +294,23 @@ def _definition(vol: str, theta: list[float], s: float, h: int) -> list[float]:
 
 @pytest.mark.parametrize("vol", ["garch", "gjr"])
 def test_the_forecasts_are_the_recursion_run_ahead(vol):
-    """``variance_h<h>_<t>`` is the recursion run ``h - 1`` rows from the row's
+    """``var_h<h>_<t>`` is the recursion run ``h - 1`` rows from the row's
     variance at the parameters reported after the row before, to the bit,
-    and ``variance_sum_h<h>_<t>`` the variances' sum to within one rounding
+    and ``var_sum_h<h>_<t>`` the variances' sum to within one rounding
     (``math.fsum``); horizon 1 is the row's variance itself."""
     df = pl.DataFrame({"y": _returns(600, 10, gamma=0.08 if vol == "gjr" else 0.0)})
     hs = [6, 1, 40]
     out = _out(_spec(vol=vol, forecast_rows=hs, coef_every=0), df)
-    s, coef = out["variance_y"], out["coef"].to_list()
+    s, coef = out["var_y"], out["coef"].to_list()
     for t in (450, 520, 598):
         f = _definition(vol, coef[t], s[t + 1], max(hs))
         for h in hs:
-            got = out[f"variance_h{h}_y"][t + 1]
+            got = out[f"var_h{h}_y"][t + 1]
             assert got == f[h - 1], (t, h, got, f[h - 1])
             want = math.fsum(f[:h])
-            assert abs(out[f"variance_sum_h{h}_y"][t + 1] - want) <= math.ulp(want), (t, h)
-        assert out["variance_h1_y"][t + 1] == s[t + 1]
-        assert out["variance_sum_h1_y"][t + 1] == s[t + 1]
+            assert abs(out[f"var_sum_h{h}_y"][t + 1] - want) <= math.ulp(want), (t, h)
+        assert out["var_h1_y"][t + 1] == s[t + 1]
+        assert out["var_sum_h1_y"][t + 1] == s[t + 1]
         # reverting toward the long-run variance ω / (1 - P)
         p = coef[t][1] + coef[t][-1] + (0.5 * coef[t][2] if vol == "gjr" else 0.0)
         long_run = coef[t][0] / (1.0 - p)
@@ -398,7 +398,7 @@ def test_a_start_span_on_a_temporal_clock_is_a_duration():
     )
     spec = rp.spec.garch("m", targets=["y"], clock="ts", gap_cap="1h", start_span="2h")
     out = rp.ModelBank([spec]).fit_predict(df).unnest("m")
-    first = out["variance_y"].is_not_null().arg_true()[0]
+    first = out["var_y"].is_not_null().arg_true()[0]
     # the 121st row is the first two hours from the first; a try that does
     # not start waits for as many new rows as it held, 121, then doubles,
     # whatever the clock says: the first report is just past a doubling step
@@ -446,7 +446,7 @@ def test_a_realistic_series_at_the_default_start():
     withheld."""
     df = pl.DataFrame({"y": _returns(2600, 21)})
     out = _out(rp.spec.garch("m", targets=["y"], coef_every=0), df)
-    s, y, coef = out["variance_y"].to_numpy(), df["y"].to_numpy(), out["coef"].to_list()
+    s, y, coef = out["var_y"].to_numpy(), df["y"].to_numpy(), out["coef"].to_list()
     reason = out["withheld_reason"].cast(pl.String).to_list()
     n0 = int(np.argmax(np.isfinite(s)))
     assert 64 <= n0 <= 2048 and n0 % 64 == 0 and (n0 // 64) & (n0 // 64 - 1) == 0, n0
@@ -483,7 +483,7 @@ def test_returns_with_no_variance_process_wait_and_say_so(kw):
     y = np.random.default_rng(22).standard_normal(5000)
     out = _out(rp.spec.garch("m", targets=["y"], start_rows=500, **kw), pl.DataFrame({"y": y}))
     reason = out["withheld_reason"].cast(pl.String).to_list()
-    assert out["variance_y"].is_null().all()
+    assert out["var_y"].is_null().all()
     assert out["coef"].explode().is_null().all(), "a withheld fit is no coefficient"
     assert reason[:500] == ["below_warm_rows"] * 500
     assert reason[500:] == ["not_identified"] * 4500
@@ -501,7 +501,7 @@ def test_figarch_short_start_waits_as_not_identified_without_row_floor():
         rp.spec.garch("m", targets=["y"], vol="figarch", truncation=30, start_rows=10), df
     )
     reason_rows = out_rows["withheld_reason"].cast(pl.String).to_list()
-    assert out_rows["variance_y"].is_null().all()
+    assert out_rows["var_y"].is_null().all()
     assert reason_rows[:10] == ["below_warm_rows"] * 10
     assert "not_identified" in reason_rows[10:]
     # `start_span` closing at 21 rows tries on the span (not at 50 rows)
@@ -518,7 +518,7 @@ def test_figarch_short_start_waits_as_not_identified_without_row_floor():
         df,
     )
     reason_span = out_span["withheld_reason"].cast(pl.String).to_list()
-    assert out_span["variance_y"].is_null().all()
+    assert out_span["var_y"].is_null().all()
     assert reason_span[:21] == ["below_warm_rows"] * 21
     assert reason_span[21] == "not_identified"
 

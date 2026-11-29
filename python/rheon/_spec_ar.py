@@ -344,7 +344,7 @@ def spectral(
     <https://github.com/rheon-dev/rheon/blob/main/docs/OUTPUTS.md#spectral>`_
     gives each field's type and when it is null:
 
-    ``power_<t>_p<k>``
+    ``power_p<k>_<t>``
         Per target and period, ``k`` its place in ``periods``: the power
         before the row. Null before the target's first row.
     ``weight_sum``
@@ -422,7 +422,7 @@ def spectral(
         spec = rp.spec.spectral("s", targets=["y"], periods=[24.0, 10.0], half_life=float("inf"))
         out = pl.scan_parquet("hourly.parquet").rheon.fit_predict([spec]).collect()
         last = out["s"][-1]
-        print(f"24 h: {last['power_y_p0']:.1f}, 10 h: {last['power_y_p1']:.1f}")
+        print(f"24 h: {last['power_p0_y']:.1f}, 10 h: {last['power_p1_y']:.1f}")
 
     .. code-block:: text
 

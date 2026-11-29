@@ -117,7 +117,7 @@ impl BanditCfg {
     }
 
     /// Number of output slots written into [`Step::pred`]:
-    /// `[chosen_arm, chosen_score, score_0, ..., score_{K-1}]`, plus `[prob]`
+    /// `[chosen_arm, chosen_score, score_0, ..., score_{K-1}]`, plus `[p_arm]`
     /// for [`BanditPolicy::EpsGreedy`].
     #[inline]
     pub fn n_outputs(&self) -> usize {

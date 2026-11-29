@@ -140,7 +140,7 @@ def dcc(
     <https://github.com/rheon-dev/rheon/blob/main/docs/OUTPUTS.md#dcc>`_
     gives each field's type and when it is null:
 
-    ``variance_<t>``
+    ``var_<t>``
         With margins, per target: the GARCH variance of the row's return
         given the rows before it. Null before the margin's start.
     ``corr_<a>_<b>``

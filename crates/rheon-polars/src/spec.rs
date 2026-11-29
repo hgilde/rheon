@@ -2604,7 +2604,7 @@ pub struct Spec {
     /// same rows at the same time. Default false.
     #[serde(default)]
     pub emit_clocks: bool,
-    /// Emit `weight_<target>` beside `weight_sum`, per instance: the weight
+    /// Emit `weight_sum_<target>` beside `weight_sum`, per instance: the weight
     /// that target's `min_weight` gate reads on the row (CLAUDE.md rule 8,
     /// S2; docs/PLAN.md task 568). Where the model keeps a weight per
     /// target ([`rheon_core::OnlineModel::target_n_eff_into`]) it is that

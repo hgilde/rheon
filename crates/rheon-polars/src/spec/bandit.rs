@@ -47,7 +47,7 @@ pub fn policy_of(word: Option<&str>) -> Result<rheon_core::BanditPolicy, String>
     }
 }
 
-/// True when `spec` uses `"eps_greedy"` (the policy that emits `prob`).
+/// True when `spec` uses `"eps_greedy"` (the policy that emits `p_arm`).
 pub fn is_eps_greedy(b: &BanditSpec) -> bool {
     b.policy.as_deref() == Some("eps_greedy")
 }

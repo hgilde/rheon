@@ -200,7 +200,7 @@ def bank_run(form: str, r: np.ndarray, targeting: bool = False):  # noqa: ANN201
         "g", targets=["r"], vol=vol, dist=dist, variance_targeting=targeting, coef_every=0
     )
     out = rp.ModelBank([spec]).fit_predict(pl.DataFrame({"r": r})).unnest("g")
-    pred = out["variance_r"].to_numpy().astype(float)
+    pred = out["var_r"].to_numpy().astype(float)
     coef = out["coef"].to_list()
     before = [None] + coef[:-1]
     return pred, before, np.asarray(coef[-1], dtype=float)
@@ -607,7 +607,7 @@ def start_of(truth: str, form: str, r: np.ndarray, start: int) -> dict:
     vol, dist = vol_dist(truth, form)
     spec = rp.spec.garch("g", targets=["r"], vol=vol, dist=dist, start_rows=start, coef_every=0)
     out = rp.ModelBank([spec]).fit_predict(pl.DataFrame({"r": r})).unnest("g")
-    var = out["variance_r"].to_numpy().astype(float)
+    var = out["var_r"].to_numpy().astype(float)
     reason = out["withheld_reason"].cast(pl.String).to_list()
     got = {"first": reason[start], "n0": None, "short": None}
     if not np.isfinite(var).any():
@@ -907,7 +907,7 @@ def test_a_weighted_start_is_the_weighted_likelihoods_optimum(seed):
     w = np.random.default_rng([578, seed]).choice([0.5, 1.0, 2.0, 4.0], len(r))
     spec = rp.spec.garch("g", targets=["r"], weight="w", start_rows=2000, coef_every=0)
     out = rp.ModelBank([spec]).fit_predict(pl.DataFrame({"r": r, "w": w})).unnest("g")
-    var = out["variance_r"].to_numpy().astype(float)
+    var = out["var_r"].to_numpy().astype(float)
     assert np.isfinite(var[2000]) and not np.isfinite(var[:2000]).any()
     theta = np.asarray(out["coef"].to_list()[1999], dtype=float)
     rows, ws = r[:2000], w[:2000]

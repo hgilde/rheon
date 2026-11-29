@@ -1141,7 +1141,7 @@ class TestGarchOnATemporalClock:
         head = kept.fit_predict(df.slice(0, split))["m"]
         tail = rp.ModelBank.load_bytes(kept.save_bytes()).fit_predict(df.slice(split))["m"]
         _assert_same_numbers(one, pl.concat([head, tail]))
-        assert one.struct.field("variance_y").is_not_null().any(), "the start never came"
+        assert one.struct.field("var_y").is_not_null().any(), "the start never came"
 
 
 class TestDccOnATemporalClock:

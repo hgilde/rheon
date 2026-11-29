@@ -274,12 +274,12 @@ def test_the_margins_are_garchs():
         rp.spec.dcc("m", targets=["a", "b"], half_life=float("inf"), margin_start_rows=300), df
     )
     g = _out(rp.spec.garch("m", targets=["a", "b"], start_rows=300), df)
-    assert d["variance_a"].equals(g["variance_a"], null_equal=True)
-    assert d["variance_b"].equals(g["variance_b"], null_equal=True)
+    assert d["var_a"].equals(g["var_a"], null_equal=True)
+    assert d["var_b"].equals(g["var_b"], null_equal=True)
     # the margins' start (300 rows, or twice or four times that where its fit
     # waited), then the correlation's adaptive doubling start from 64 rows
     margin_first = max(
-        d["variance_a"].is_not_null().arg_max(), d["variance_b"].is_not_null().arg_max()
+        d["var_a"].is_not_null().arg_max(), d["var_b"].is_not_null().arg_max()
     )
     first = d["corr_a_b"].is_not_null().arg_max()
     delta = first - margin_first

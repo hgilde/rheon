@@ -789,7 +789,7 @@ fn garch_carries_a_started_fit_across_the_save() {
     let spec = vec![specs().swap_remove(at)];
     let variances = |cols: &[Column]| -> Vec<Option<f64>> {
         let s = cols[0].as_materialized_series().struct_().unwrap().clone();
-        let v = s.field_by_name("variance_yg").unwrap();
+        let v = s.field_by_name("var_yg").unwrap();
         v.f64().unwrap().iter().collect()
     };
     let started = |v: &Option<f64>| v.is_some_and(|x| x.is_finite() && x > 0.0);

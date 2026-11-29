@@ -2230,7 +2230,7 @@
     resid_y: Float64
     weight_sum: Float64
     settled_frac: Float64
-    withheld_reason: Enum[below_min_settled_frac, below_min_weight, above_max_error_inflation, below_warm_rows, ill_conditioned, unstable_rate, not_identified, scale_ratio_moved, not_separated, level_beyond_sample, input_negative]
+    withheld_reason: Enum[below_min_settled_frac, below_min_weight, above_max_error_inflation, below_warm_rows, ill_conditioned, unstable_rate, not_identified, scale_ratio_moved, not_separated, level_beyond_sample, feature_negative]
     coef: List[Float64]
     support_coef: List[Float64]
   ModelBank.marginal():
@@ -2833,8 +2833,8 @@
     mean_shift_x0@h100: f64
     mean_shift_x1@h100: f64
     weight_sum@h100: f64
-    weight_y@h100: f64
-    weight_z@h100: f64
+    weight_sum_y@h100: f64
+    weight_sum_z@h100: f64
     settled_frac@h100: f64
     withheld_reason@h100: enum
     coef@h100: list[f64]
@@ -3107,8 +3107,8 @@
     mean_shift_x0@h500: f64
     mean_shift_x1@h500: f64
     weight_sum@h500: f64
-    weight_y@h500: f64
-    weight_z@h500: f64
+    weight_sum_y@h500: f64
+    weight_sum_z@h500: f64
     settled_frac@h500: f64
     withheld_reason@h500: enum
     coef@h500: list[f64]
@@ -3342,10 +3342,10 @@
     coef: list[f64]
   gmm minimal:
     cluster: i64
-    log_density: f64
+    loglik: f64
     dist: f64
-    membership_0: f64
-    membership_1: f64
+    p_0: f64
+    p_1: f64
     weight_sum: f64
     settled_frac: f64
     withheld_reason: enum
@@ -3499,22 +3499,22 @@
     withheld_reason: enum
     coef: list[f64]
   garch minimal:
-    variance_y: f64
-    std_resid_y: f64
-    variance_h3_y: f64
-    variance_sum_h3_y: f64
-    variance_z: f64
-    std_resid_z: f64
-    variance_h3_z: f64
-    variance_sum_h3_z: f64
+    var_y: f64
+    zscore_y: f64
+    var_h3_y: f64
+    var_sum_h3_y: f64
+    var_z: f64
+    zscore_z: f64
+    var_h3_z: f64
+    var_sum_h3_z: f64
     weight_sum: f64
     settled_frac: f64
     withheld_reason: enum
     coef: list[f64]
   dcc minimal:
-    variance_y: f64
-    variance_z: f64
-    variance_w: f64
+    var_y: f64
+    var_z: f64
+    var_w: f64
     corr_y_z: f64
     corr_y_w: f64
     corr_z_w: f64
@@ -3694,10 +3694,10 @@
     withheld_reason: enum
     coef: list[f64]
   spectral minimal:
-    power_y_p0: f64
-    power_y_p1: f64
-    power_z_p0: f64
-    power_z_p1: f64
+    power_p0_y: f64
+    power_p1_y: f64
+    power_p0_z: f64
+    power_p1_z: f64
     weight_sum: f64
     settled_frac: f64
     withheld_reason: enum
@@ -4158,8 +4158,8 @@
   rp.ops.ewm_rate(reverse=True).partial: drop, keep, null
   rp.ops.ewm_sum(reverse=True).closed: both, left, none, right
   rp.ops.ewm_sum(reverse=True).partial: drop, keep, null
-  withheld_reason, in precedence order: below_min_settled_frac, below_min_weight, above_max_error_inflation, below_warm_rows, ill_conditioned, unstable_rate, not_identified, scale_ratio_moved, not_separated, level_beyond_sample, input_negative
-  withheld_reason of a multiplicative holt season: below_min_settled_frac, below_min_weight, above_max_error_inflation, below_warm_rows, ill_conditioned, unstable_rate, not_identified, scale_ratio_moved, not_separated, level_beyond_sample, input_negative, target_not_positive
+  withheld_reason, in precedence order: below_min_settled_frac, below_min_weight, above_max_error_inflation, below_warm_rows, ill_conditioned, unstable_rate, not_identified, scale_ratio_moved, not_separated, level_beyond_sample, feature_negative
+  withheld_reason of a multiplicative holt season: below_min_settled_frac, below_min_weight, above_max_error_inflation, below_warm_rows, ill_conditioned, unstable_rate, not_identified, scale_ratio_moved, not_separated, level_beyond_sample, feature_negative, target_not_positive
   toml.input_format: csv, ipc, ndjson, parquet
   toml.output_format: csv, ipc, ndjson, parquet
   toml.output_layout: flat, struct

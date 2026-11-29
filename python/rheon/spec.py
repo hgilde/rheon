@@ -163,7 +163,7 @@ shows them at work.
     Why: a row whose target is null teaches that target nothing but still
     adds to the shared ``weight_sum``, so a row can show ``weight_sum`` above
     ``min_weight`` and ``withheld_reason = "below_min_weight"`` together.
-    What: write ``weight_<target>`` beside ``weight_sum``, per instance: the
+    What: write ``weight_sum_<target>`` beside ``weight_sum``, per instance: the
     weight that target's ``min_weight`` read on the row, with
     ``weight_sum``'s meaning (before the row, and inside the window under
     one). It is the target's own weight where the model keeps one, and
@@ -504,7 +504,7 @@ releases none. A regression writes, with ``<t>`` a target:
     no gate did. ``below_min_settled_frac``, ``below_min_weight``,
     ``above_max_error_inflation``, ``below_warm_rows``, ``ill_conditioned``,
     ``unstable_rate``, ``not_identified``, ``scale_ratio_moved``, ``not_separated``,
-    ``level_beyond_sample``, ``input_negative`` and ``target_not_positive`` are named in that
+    ``level_beyond_sample``, ``feature_negative`` and ``target_not_positive`` are named in that
     order, the first that withheld anything; a ``gmm`` spec's ``Enum`` alone adds
     ``not_converged`` and ``above_max_state_bytes`` after them.
     ``below_warm_rows`` is the model's own warm-up: the rows ``kmeans``,
@@ -546,7 +546,7 @@ releases none. A regression writes, with ``<t>`` a target:
     ``tdigest`` or ``ddsketch`` level its rows do not identify yet: past the
     expected level of the smallest or largest row, ``1/(n + 1)`` and
     ``n/(n + 1)`` for ``n`` rows; the ``tdigest`` builder's docstring has
-    the rule. ``input_negative`` is a ``garch`` row
+    the rule. ``feature_negative`` is a ``garch`` row
     under ``vol="garch"`` or ``"gjr"`` with an input (a feature) below 0,
     which its variance equation cannot read: the row reports nothing and is
     learned as a row of weight 0. ``not_converged`` is a ``gmm`` start whose
@@ -598,7 +598,7 @@ target, so their fields take no suffix:
     se_coef_hc0{instance}..se_coef_hc3{instance}, se_coef_hac{instance}  emit_robust_se
     dfbetas{instance}                           emit_dfbetas
     penalty_selected_{target}{instance}         lasso: the path point in force
-    weight_{target}{instance}                   emit_target_weight: its min_weight's weight
+    weight_sum_{target}{instance}               emit_target_weight: its min_weight's weight
     selected_{target}                           emit_selected: the chosen slot
     pred_{target}__selected                     emit_selected: its prediction
     pred_{target}__averaged                     emit_averaged

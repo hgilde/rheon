@@ -1819,7 +1819,7 @@ class TestGarchOnReturns:
             )
             fields = one.select("m").unnest("m")
             _finite_or_null(fields)
-            started = fields["variance_y"].slice(GARCH_START).is_not_null().sum()
+            started = fields["var_y"].slice(GARCH_START).is_not_null().sum()
             assert started > 0, "the start never came"
 
         _given("mixed", prop, data=st.data(), chunk=CHUNKS)

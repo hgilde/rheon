@@ -61,7 +61,7 @@ def garch(
         ``π`` is at least 0 and an input must be at least 0, so the variance
         stays positive: a row with an input below 0 reports nothing and is
         learned as a row of weight 0 (``withheld_reason``
-        ``input_negative``), as a row with a null feature is. Under
+        ``feature_negative``), as a row with a null feature is. Under
         ``"egarch"`` the input enters the log-variance, and ``π`` and the
         input take any sign. ``"figarch"`` and ``variance_targeting`` take
         none. At most 8. Default none.
@@ -118,11 +118,11 @@ def garch(
         the row read, its own included: the variance of the return ``h - 1``
         rows past this one, and the sum of the variances over those ``h``
         rows, the variance of the ``h``-row return. Both are read before
-        the row is learned, from the rows before it, as ``variance_<t>`` is,
-        and horizon 1 is ``variance_<t>`` itself. A list labels each
+        the row is learned, from the rows before it, as ``var_<t>`` is,
+        and horizon 1 is ``var_<t>`` itself. A list labels each
         horizon's fields ``h<h>`` (``forecast_rows=[1, 5, 21]`` gives
-        ``variance_h5_<t>`` and ``variance_sum_h5_<t>``); a dict names them
-        (``forecast_rows={"week": 5, "month": 21}`` gives ``variance_month_<t>``).
+        ``var_h5_<t>`` and ``var_sum_h5_<t>``); a dict names them
+        (``forecast_rows={"week": 5, "month": 21}`` gives ``var_month_<t>``).
         Every process takes them, EGARCH included. They count rows, never a
         span of the clock: the recursion steps once a learned row, however
         far apart the rows are, so a span of the clock holds as many steps as
@@ -155,19 +155,19 @@ def garch(
     <https://github.com/rheon-dev/rheon/blob/main/docs/OUTPUTS.md#garch>`_
     gives each field's type and when it is null:
 
-    ``variance_<t>``
+    ``var_<t>``
         Per target: the variance of the row's return given the rows before
         it, read before the row is learned. Null before the target's start
         is fitted, and below ``min_weight``.
-    ``std_resid_<t>``
+    ``zscore_<t>``
         Per target: the row's return over the square root of its variance,
         null where either is.
-    ``variance_<h>_<t>``
+    ``var_<h>_<t>``
         Per target and horizon: the variance of the return ``h - 1`` rows
-        past this one, from the same rows as ``variance_<t>``, each input
+        past this one, from the same rows as ``var_<t>``, each input
         past the row held at its weighted mean over the rows learned. Null
         where the variance is.
-    ``variance_sum_<h>_<t>``
+    ``var_sum_<h>_<t>``
         Per target and horizon: the sum of the variances over the ``h``
         rows from this one, this row's included. Null where the variance
         is.

@@ -49,7 +49,7 @@ def test_a_separated_pair_starts_and_reads_its_components():
     assert out["withheld_reason"][0] == "below_warm_rows"
     assert out["withheld_reason"][first] is None
     late = out[first:]
-    total = late["membership_0"] + late["membership_1"]
+    total = late["p_0"] + late["p_1"]
     assert np.allclose(total.to_numpy(), 1.0)
     # The larger component first: most rows read component 0.
     assert (late["cluster"] == 0).mean() > 0.55
@@ -194,7 +194,7 @@ def test_each_row_is_the_weighted_em_step_under_decay_written_out(kind: str):
             span[i], last = min(t[i] - last, CAP), t[i]
     lam = (0.5 ** (span / H))[t0:]
     logf, pi_end, mu_end, cov_end = longhand(x, w, lam, pi, mu, cov, n, kind)
-    got = out["log_density"].to_numpy()[t0:]
+    got = out["loglik"].to_numpy()[t0:]
     assert np.allclose(got, logf, rtol=1e-9, atol=1e-9), np.abs(got - logf).max()
     last = out["coef"][-1].to_list()
     for j in range(2):

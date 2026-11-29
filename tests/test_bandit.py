@@ -221,7 +221,7 @@ class TestAgainstMabwiser:
         score_mat = np.column_stack([out[f"score_{a}"].to_numpy() for a in ARMS])
         greedy_arm = [ARMS[i] for i in np.argmax(score_mat, axis=1)]
         chosen_arm = out["arm"].to_list()
-        probs = out["prob"].to_numpy()
+        probs = out["p_arm"].to_numpy()
         p_greedy = 1.0 - eps + eps / len(ARMS)
         p_other = eps / len(ARMS)
         for i, (c, g, p) in enumerate(zip(chosen_arm, greedy_arm, probs, strict=True)):
@@ -260,7 +260,7 @@ class TestPoliciesAndPhilox:
             for col in ["score", *(f"score_{a}" for a in ARMS)]:
                 assert np.array_equal(pred[col].to_numpy(), step[col].to_numpy())
             if policy == "eps_greedy":
-                assert np.array_equal(pred["prob"].to_numpy(), step["prob"].to_numpy())
+                assert np.array_equal(pred["p_arm"].to_numpy(), step["p_arm"].to_numpy())
 
     @pytest.mark.parametrize("policy", ["linucb", "lints", "eps_greedy"])
     def test_zero_weight_leaves_state_and_draw_counter_identical(self, policy: str) -> None:

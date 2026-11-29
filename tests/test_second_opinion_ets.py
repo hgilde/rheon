@@ -602,7 +602,7 @@ OTHER_REASONS = [
     "scale_ratio_moved",
     "not_separated",
     "level_beyond_sample",
-    "input_negative",
+    "feature_negative",
 ]
 
 

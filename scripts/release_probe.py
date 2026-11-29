@@ -1435,7 +1435,7 @@ def activations(
             counts["bocpd folds the runs at max_run"] += int((mode == kw["max_run"] - 1).sum())
     if builder in ("garch", "dcc"):
         # A started fit: the rows with a variance (or a correlation) to read.
-        stem = "variance_" if builder == "garch" else "corr_"
+        stem = "var_" if builder == "garch" else "corr_"
         path = "garch predicts a variance" if builder == "garch" else "dcc predicts a correlation"
         fields = [f for f in out[name].struct.fields if f.startswith(stem)]
         counts[path] += sum(int(out[name].struct.field(f).is_not_null().sum()) for f in fields)

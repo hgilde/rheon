@@ -302,7 +302,7 @@ pub fn power_variation_cfg(
                 "power_variation: a term's name is empty. Give each term a name: its fields are \
                  <name>_<target>.",
             );
-        } else if name == "n" || name == "weight_sum" {
+        } else if name == "n_kish" || name == "weight_sum" {
             no.refuse(format!(
                 "power_variation: a term is named {name:?}, which names a field every \
                  power_variation reports. Give the term another name."

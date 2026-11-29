@@ -131,7 +131,7 @@ pub struct GmmCfg {
 
 impl GmmCfg {
     /// scikit-learn's defaults for `K` components of `k` features.
-    /// The most components a spec may name: one `membership_<j>` field each.
+    /// The most components a spec may name: one `p_<j>` field each.
     pub const MAX_COMPONENTS: usize = 1 << 16;
 
     pub fn new(n_features: usize, n_components: usize, covariance: GmmCovariance) -> Self {
@@ -1123,15 +1123,15 @@ fn strictly_pd(a: &[f64], k: usize) -> bool {
     true
 }
 
-/// The slots a row reports: `cluster`, `log_density`, `dist`, then each
+/// The slots a row reports: `cluster`, `loglik`, `dist`, then each
 /// component's responsibility.
 pub const GMM_LEAD_SLOTS: usize = 3;
 
 impl Gmm {
     /// Output slot labels in emission order.
     pub fn labels(n_components: usize) -> Vec<String> {
-        let mut out = vec!["cluster".to_string(), "log_density".into(), "dist".into()];
-        out.extend((0..n_components).map(|j| format!("membership_{j}")));
+        let mut out = vec!["cluster".to_string(), "loglik".into(), "dist".into()];
+        out.extend((0..n_components).map(|j| format!("p_{j}")));
         out
     }
 
