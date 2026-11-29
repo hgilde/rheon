@@ -218,8 +218,9 @@ fn without_shrinkage_every_output_and_state_byte_is_as_before() {
 }
 
 // Held only where it was measured: its libm and faer bits follow the platform,
-// so another one does not compile it (not `#[ignore]`: `--include-ignored`
-// would run it there and fail). The portable digest above runs everywhere.
+// so another one does not compile it. An ignored test would not do: the full
+// tier passes `--include-ignored` and would run it there, and fail. The
+// portable digest above runs everywhere.
 #[test]
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn without_shrinkage_every_factorized_output_is_as_before() {
