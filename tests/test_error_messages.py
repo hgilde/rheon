@@ -586,6 +586,7 @@ BUILDERS = {
     rp.spec.expectile: dict(expectile=0.8),
     rp.spec.holt: dict(features=None),
     rp.spec.kmeans: dict(features=["x0", "y"], targets=None, n_clusters=2),
+    rp.spec.gmm: dict(features=["x0", "y"], targets=None, n_components=2),
     rp.spec.ew_class: dict(targets=None, label="y", classes=["a", "b"], precision_prior=1.0),
     rp.spec.marginal: {},
     # The seven the sweeps below never saw until task 111.
@@ -636,6 +637,7 @@ BUILDERS = {
 NO_TARGET = [
     rp.spec.ew_cov,
     rp.spec.kmeans,
+    rp.spec.gmm,
     rp.spec.micro,
     rp.spec.deco,
     rp.spec.bocpd,

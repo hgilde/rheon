@@ -33,7 +33,7 @@ pub struct GmmSpec {
     pub seed: Option<u64>,
     /// The start's batch EM iterations at most; absent is 100.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub max_iter: Option<usize>,
+    pub max_iter: Option<u32>,
     /// The change in the start's mean log-likelihood at which its batch EM
     /// stops; absent is 1e-3.
     #[serde(default, skip_serializing_if = "Option::is_none")]

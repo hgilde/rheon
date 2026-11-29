@@ -2254,7 +2254,7 @@ pub fn gmm_cfg(spec: &Spec, decay: Decay) -> Result<rheon_core::GmmCfg, String> 
     cfg.delta_bic = g.delta_bic.unwrap_or(cfg.delta_bic);
     cfg.n_init = g.n_init.unwrap_or(cfg.n_init);
     cfg.seed = g.seed.unwrap_or(cfg.seed);
-    cfg.max_iter = g.max_iter.unwrap_or(cfg.max_iter);
+    cfg.max_iter = g.max_iter.map_or(cfg.max_iter, |v| v as usize);
     cfg.tol = g.tol.unwrap_or(cfg.tol);
     cfg.max_state_bytes = spec
         .model_max_state_bytes(g.max_state_bytes)

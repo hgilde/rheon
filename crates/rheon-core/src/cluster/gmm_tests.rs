@@ -354,3 +354,20 @@ fn every_type_starts_on_a_separated_pair_and_never_on_one_cluster() {
         }
     }
 }
+
+/// A count of components is a field of the output each, so one past the
+/// ceiling is refused by name before anything is sized to it.
+#[test]
+fn a_count_of_components_past_the_ceiling_is_refused() {
+    let cfg = GmmCfg::new(2, GmmCfg::MAX_COMPONENTS, GmmCovariance::Full);
+    assert!(Gmm::new(cfg.clone()).is_ok());
+    let past = GmmCfg {
+        n_components: GmmCfg::MAX_COMPONENTS + 1,
+        ..cfg
+    };
+    let e = Gmm::new(past).unwrap_err();
+    assert!(
+        e.starts_with("gmm: n_components must be at most 65536, but it is 65537."),
+        "{e}"
+    );
+}

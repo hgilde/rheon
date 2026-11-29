@@ -131,6 +131,9 @@ pub struct GmmCfg {
 
 impl GmmCfg {
     /// scikit-learn's defaults for `K` components of `k` features.
+    /// The most components a spec may name: one `membership_<j>` field each.
+    pub const MAX_COMPONENTS: usize = 1 << 16;
+
     pub fn new(n_features: usize, n_components: usize, covariance: GmmCovariance) -> Self {
         Self {
             n_features,
@@ -162,6 +165,14 @@ impl GmmCfg {
                         of components."
                     .into(),
             );
+        }
+        if self.n_components > Self::MAX_COMPONENTS {
+            return Err(format!(
+                "gmm: n_components must be at most {}, but it is {}. Give fewer components: each \
+                 is a field of the output.",
+                Self::MAX_COMPONENTS,
+                self.n_components
+            ));
         }
         self.decay.check().map_err(|e| format!("gmm: {e}"))?;
         if !(self.reg_covar.is_finite() && self.reg_covar > 0.0) {

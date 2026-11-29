@@ -92,6 +92,9 @@ VARIANTS["sgd_huber"] = ("sgd", {"loss": "huber"})
 # The bound loose: this checks the plumbing, not the accuracy, which the oracle tests hold at the
 # default se_bound.
 VARIANTS["sarima"] = ("sarima", {"se_bound": 1e3})
+# These streams hold no two clusters, which two components never separate, so
+# the mixture would never start: one component starts inside the first rows.
+VARIANTS["gmm"] = ("gmm", {"n_components": 1})
 
 KINDS = tuple(VARIANTS)
 ESSENTIAL = ("ewridge", "ew_cov", "kmeans")
@@ -540,7 +543,12 @@ def _reordered(
     rfields = rp.spec.coef_fields(backward)
     for field in fields["field"].unique().to_list():
         names = fields.filter(pl.col("field") == field)["name"].to_list()
-        rnames = rfields.filter(pl.col("field") == field)["name"].to_list()
+        # A pair's name lists its two features in the order given, so the
+        # reversed run's is turned round, as the columns' are.
+        rnames = [
+            n.replace("x1_x0", "x0_x1")
+            for n in rfields.filter(pl.col("field") == field)["name"].to_list()
+        ]
         order = [rnames.index(n) for n in names]
         cols = [field] + (
             ["support_coef"] if field == "coef" and "support_coef" in out.columns else []
