@@ -3198,7 +3198,7 @@ class ModelBank:
         table: Literal[
             "irf", "orth_irf", "fevd", "stability", "mean", "order", "causality"
         ] = "irf",
-        periods: int = 10,
+        steps: int = 10,
         se: bool = False,
         caused: str | Iterable[str] | None = None,
         causing: str | Iterable[str] | None = None,
@@ -3230,9 +3230,9 @@ class ModelBank:
             Which read to return (each described under Returns): ``"irf"``,
             the default, ``"orth_irf"``, ``"fevd"``, ``"stability"``,
             ``"mean"``, ``"order"`` or ``"causality"``.
-        ``periods``
-            The periods of the impulse responses (``0`` to ``periods``) and
-            the horizons of the decomposition (``1`` to ``periods``).
+        ``steps``
+            The steps of the impulse responses (``0`` to ``steps``) and
+            the horizons of the decomposition (``1`` to ``steps``).
             Default 10.
         ``se``
             ``True`` adds each impulse response's asymptotic standard
@@ -3326,7 +3326,7 @@ class ModelBank:
             model = rp.spec.vector_ar("v", targets=["a", "b"], lags=1, half_life=float("inf"))
             bank = rp.ModelBank([model])
             bank.fit(df)
-            irf = bank.vector_ar(table="irf", periods=2).filter(response="b", impulse="a")
+            irf = bank.vector_ar(table="irf", steps=2).filter(response="b", impulse="a")
             print([(p, round(v, 3)) for p, v in irf.select("period", "value").rows()])
             print(bank.vector_ar(table="stability")["stable"][0])
 
@@ -3367,7 +3367,7 @@ class ModelBank:
             idx,
             _group_keys(group, who),
             table,
-            periods,
+            steps,
             se,
             as_list(caused),
             as_list(causing),

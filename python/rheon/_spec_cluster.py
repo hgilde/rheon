@@ -398,12 +398,12 @@ def gmm(
     features: list[str],
     n_components: int,
     covariance_type: Literal["full", "diag", "spherical", "tied"] = "full",
-    reg_covar: float | None = None,
-    delta_bic: float | None = None,
-    n_init: int | None = None,
+    reg_covar: float = 1e-6,
+    delta_bic: float = 10.0,
+    n_init: int = 1,
     seed: int | None = None,
-    max_iter: int | None = None,
-    tol: float | None = None,
+    max_iter: int = 100,
+    tol: float = 1e-3,
     **common: Unpack[CommonKwargs],
 ) -> dict[str, Any]:
     """A Gaussian mixture over the feature columns, learned one row at a time.
@@ -448,7 +448,7 @@ def gmm(
     ``n_init``, ``seed``
         The seeded k-means++ starts each try of the start runs batch EM
         from, the best kept, at least 1 (default 1), and their seed
-        (default 0).
+        (default ``None``, which is 0).
     ``max_iter``, ``tol``
         The start's batch EM stops after ``max_iter`` iterations (at least
         1, default 100) or once the mean log-likelihood moves by less than
@@ -631,16 +631,17 @@ def gmm(
         "n_components": n_components,
         "covariance_type": covariance_type,
     }
-    # Written only when given, as the Rust spec leaves each out when absent.
-    for key, value in [
-        ("reg_covar", reg_covar),
-        ("delta_bic", delta_bic),
-        ("n_init", n_init),
-        ("seed", seed),
-        ("max_iter", max_iter),
-        ("tol", tol),
+    # Written only when it differs from its default, as the Rust spec leaves
+    # each out when absent.
+    for key, value, default in [
+        ("reg_covar", reg_covar, 1e-6),
+        ("delta_bic", delta_bic, 10.0),
+        ("n_init", n_init, 1),
+        ("seed", seed, None),
+        ("max_iter", max_iter, 100),
+        ("tol", tol, 1e-3),
     ]:
-        if value is not None:
+        if value != default:
             model[key] = value
     targets = _mirror_target(name, "gmm", features, common, "its components are over")
     return _common(name, model, targets=targets, features=features, **common)

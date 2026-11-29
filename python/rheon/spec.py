@@ -416,7 +416,7 @@ The clock parameters are ``half_life``, ``gap_cap``, ``restart_after_step_back``
 ``seasonal_half_life``, ``damping_half_life`` and ``period``, and
 ``huber_scale_half_life``,
 ``hawkes``' ``kernel_half_lives``, a list of them, ``garch``'s
-``start_span``, ``dcc``'s ``start_span`` and ``margin_start_span``,
+``warm_span``, ``dcc``'s ``warm_span`` and ``margin_warm_span``,
 ``spectral``'s ``periods`` and ``spacing``, ``glm``'s and
 ``expectile``'s ``refit_span``, and
 ``kmeans``' ``warm_span``, ``update_every`` and ``split_merge_every``,

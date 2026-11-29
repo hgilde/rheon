@@ -362,7 +362,7 @@ _FLOOR = {
     # side with its reason; a negative one was told "Set it to 0 or more"
     # (review 2026-11-23, PY-13). `window_rows`' floor is the model's own
     # above 1 where it has one (`expectile`: a row per coefficient), and
-    # `start_rows`' `garch`'s by its form, which the Rust side says.
+    # `warm_rows`' `garch`'s by its form, which the Rust side says.
     "horizon": ("1", "1 or more"),
     "truncation": ("1", "1 or more"),
     "window_events": ("1", "1 or more"),
@@ -371,7 +371,7 @@ _FLOOR = {
     "distinct_window_rows": ("1", "1 or more"),
     "conformal_p_window_rows": ("1", "1 or more"),
     "max_state_bytes": ("1", "1 or more"),
-    "start_rows": ("1", "1 or more, and to garch's least for its form"),
+    "warm_rows": ("1", "1 or more, and to garch's least for its form"),
     "n_trees": ("1", "1 or more"),
     "height": ("1", "1 to 16"),
     "tree_size": ("2", "2 or more"),
@@ -2837,7 +2837,10 @@ def ftrl(
         features' own units with the moments as they stand. Default
         ``False``: the features as they stand, where a feature measured in
         thousandths never clears an ``l1`` that one measured in thousands
-        clears with noise alone (*Standardizing* in Notes).
+        clears with noise alone (*Standardizing* in Notes). :func:`sgd` and
+        :func:`pa` default to ``True``; this model's default is ``False``
+        because it is what the 2.0.0 model did, and ``True`` would move every
+        2.0.0 output.
 
     ``min_weight`` counts the rows the target was present on, at their
     weights, decayed, where ``weight_sum`` counts every row. So rows with a

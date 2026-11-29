@@ -177,7 +177,7 @@ MEANING: dict[str, str] = {
         "arm `<arm>`'s score under the active policy (UCB, Thompson sample, or greedy mean reward)"
     ),
     "p_arm": (
-        'selection probability of the recommended arm under `policy="eps_greedy"`: '
+        'selection probability of the recommended arm under `policy="epsilon_greedy"`: '
         "`1 - epsilon + epsilon / K` for the greedy arm, `epsilon / K` for a non-greedy arm"
     ),
     "log_e_pos_<t>": (
@@ -218,7 +218,7 @@ MEANING: dict[str, str] = {
         "returns before it; `sqrt(2/π)` times it is a standard normal without a jump"
     ),
     "lm_jump_<t>": (
-        "whether `lm_<t>` is a jump at confidence `lm_confidence`, by Lee and Mykland's test"
+        "whether `lm_<t>` is a jump at significance `lm_alpha`, by Lee and Mykland's test"
     ),
     "lrv_<t>": (
         "a term named `lrv`, here a Parzen kernel sum of `<t>`'s returns before this row at a "
@@ -555,9 +555,7 @@ MEANING_BY_MODEL: dict[tuple[str, str], str] = {
         "`below_warm_rows` until the start is first tried, then `not_identified` or "
         "`not_separated` for the condition that failed"
     ),
-    ("gmm", "p_<j>"): (
-        "component `<j>`'s responsibility for the row, from 0; they sum to 1"
-    ),
+    ("gmm", "p_<j>"): ("component `<j>`'s responsibility for the row, from 0; they sum to 1"),
 }
 
 #: A model whose rule for a stem differs from `ALSO_NULL`'s.
@@ -642,7 +640,7 @@ SWITCHED: dict[str, tuple[str, dict[str, object]]] = {
             "half_life": None,
         },
     ),
-    "bandit": ('policy="eps_greedy"', {"policy": "eps_greedy"}),
+    "bandit": ('policy="epsilon_greedy"', {"policy": "epsilon_greedy"}),
     "hmm": ("smooth_lag=5", {"smooth_lag": 5}),
 }
 

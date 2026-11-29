@@ -25,7 +25,7 @@ def glm(
     ridge: float | None = None,
     refit_rows: int | None = None,
     refit_span: float | Duration | None = None,
-    step_cap: float | None = None,
+    max_step: float | None = None,
     refit_budget: float | None = None,
     **common: Unpack[CommonKwargs],
 ) -> dict[str, Any]:
@@ -74,7 +74,10 @@ def glm(
         update*).
     ``var_power``
         The Tweedie family's power ``p``, the exponent of its variance
-        ``μ^p``: above 1 and not 2. Default 1.5. Refused for another family.
+        ``μ^p``: above 1 and not 2. Default 1.5, the middle of the range 1 to 2
+        where a Tweedie reads amounts with exact zeros. statsmodels' ``Tweedie``
+        defaults to 1.0, the Poisson variance, which ``family="poisson"`` is here.
+        Refused for another family.
     ``ridge``
         ``R``, the penalty ``R/2 * |β|²`` on the sum of the rows' half
         deviances, above 0. Default 1: next to a few hundred rows it moves
@@ -101,7 +104,7 @@ def glm(
         reaches a decay plateau, or reaches the rows ``max_state_bytes``
         holds, then commits
         and frees the buffer. When ``max_state_bytes`` holds fewer than
-        ``2 * k`` rows per target, the default refit is off and ``step_cap =
+        ``2 * k`` rows per target, the default refit is off and ``max_step =
         1`` stands in. ``0`` turns the refit off. An explicit ``refit_rows``
         holds ``8 * targets * refit_rows * (features + 2)`` bytes until the
         refit runs, at most ``max_state_bytes``: a count past that is
@@ -128,7 +131,7 @@ def glm(
         with an error naming the group and the bytes, the bank having
         learned part of the chunk. Default 256 KB, ``262144``; at most
         64 MiB, ``67108864``.
-    ``step_cap``
+    ``max_step``
         The most one learned row may move its own ``η``, above
         0, or ``inf`` for no cap. Default: none where the refit runs, and 1
         where it does not (*The start* in Notes).
@@ -140,9 +143,9 @@ def glm(
         after it, gives its refit up and keeps its one-pass fit, which
         ``bank.summary()``'s ``refit_given_up`` counts. Under the log and
         logit links such a group's rows are held to the start's step cap of
-        1 (or ``step_cap``, where smaller) for good; under the inverse and
+        1 (or ``max_step``, where smaller) for good; under the inverse and
         power links the exact step learns them from every coefficient at 0,
-        held to ``step_cap`` alone.
+        held to ``max_step`` alone.
 
     .. rubric:: Output
 
@@ -180,7 +183,7 @@ def glm(
       family does not take;
     - a ``var_power`` not above 1, or of 2, and one given for a family other
       than the Tweedie;
-    - a ``ridge`` not above 0 or not finite, and a ``step_cap`` not above 0;
+    - a ``ridge`` not above 0 or not finite, and a ``max_step`` not above 0;
     - a ``refit_rows`` whose buffers would pass ``max_state_bytes``, and the
       inverse or power link with
       ``refit_rows=0`` (and no ``refit_span``) or ``fit_intercept=False``;
@@ -211,7 +214,7 @@ def glm(
 
     Under the log link, on each row the start's cap does not hold (no
     refit, or once it has run), an upward step that would carry the row's
-    own ``η`` past ``ln y`` is scaled, as ``step_cap`` scales one, so that
+    own ``η`` past ``ln y`` is scaled, as ``max_step`` scales one, so that
     ``η`` lands instead on the one root ``u`` in ``(η, ln y]`` of the row's
     own penalized deviance, ``w f(u) + (u - η)²/(2q)``, ``f`` the half unit
     deviance at ``μ = e^u``, ``p`` the variance power (1 for the Poisson, 2
@@ -223,7 +226,7 @@ def glm(
         q = x̃'(λG + R I)⁻¹x̃                      before the row
         β = β + ((u - η)/δ) (G + R I)⁻¹ w W (z - η) x̃
 
-    Where ``step_cap`` scales the same step, the smaller scale wins. Every
+    Where ``max_step`` scales the same step, the smaller scale wins. Every
     other row takes the step above unchanged.
 
     Under the inverse and power links, once the refit has run or been given
@@ -244,7 +247,7 @@ def glm(
     its mean cannot push the fit out of the link's domain, where the rows
     after it would have no mean and teach nothing. For the Gamma ``u = (a +
     √(a² + 4wq))/2``, ``a = η - w q y``; for the Tweedie it is found by
-    Newton's method. ``step_cap`` holds ``|u - η|``.
+    Newton's method. ``max_step`` holds ``|u - η|``.
 
     .. rubric:: Example
 
@@ -312,7 +315,7 @@ def glm(
     convergence by penalized IRLS with step halving from the intercept at
     the link of their mean, and rebuilds ``G`` at that fit. The buffer is
     then freed. While it fills, each row's step is held to a cap of 1 on its
-    own ``η`` (or ``step_cap``, where smaller), so the predictions before
+    own ``η`` (or ``max_step``, where smaller), so the predictions before
     the refit are sound; the refit replaces whatever those rows left. The
     step cap needs no buffer and held every seed too, but without decay its
     capped rows' weights stay in ``G``: its largest gap at 100,000 rows was
@@ -365,7 +368,7 @@ def glm(
         "var_power": var_power,
         "ridge": ridge,
         "refit_rows": refit_rows,
-        "step_cap": step_cap,
+        "max_step": max_step,
         "refit_budget": refit_budget,
     }
     # Written only when given, as the Rust spec leaves them out when absent.
