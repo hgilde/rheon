@@ -20,7 +20,7 @@ exact spec you built.
 |---|---|
 | [Linear models](MODELS.md#linear-models) | [`ewridge`](#ewridge) · [`rls`](#rls) · [`lasso`](#lasso) · [`kalman`](#kalman) · [`huber`](#huber) · [`quantile`](#quantile) · [`sgd`](#sgd) · [`pa`](#pa) · [`ftrl`](#ftrl) · [`glm`](#glm) · [`expectile`](#expectile) · [`holt`](#holt) · [`ar`](#ar) · [`isotonic`](#isotonic) · [`krls`](#krls) · [`vector_ar`](#vector_ar) · [`hoeffding_tree_regressor`](#hoeffding_tree_regressor) · [`sarima`](#sarima) |
 | [Moments and correlation](MODELS.md#moments-and-correlation) | [`ew_cov`](#ew_cov) · [`ewm_moments`](#ewm_moments) · [`pca`](#pca) · [`marginal`](#marginal) · [`dependence`](#dependence) · [`deco`](#deco) · [`rcov`](#rcov) · [`audit`](#audit) · [`garch`](#garch) · [`dcc`](#dcc) · [`realized`](#realized) · [`power_variation`](#power_variation) · [`tdigest`](#tdigest) · [`ddsketch`](#ddsketch) · [`spectral`](#spectral) |
-| [Clustering and classification](MODELS.md#clustering-and-classification) | [`kmeans`](#kmeans) · [`micro`](#micro) · [`ew_class`](#ew_class) · [`hoeffding_tree_classifier`](#hoeffding_tree_classifier) |
+| [Clustering and classification](MODELS.md#clustering-and-classification) | [`kmeans`](#kmeans) · [`gmm`](#gmm) · [`micro`](#micro) · [`ew_class`](#ew_class) · [`hoeffding_tree_classifier`](#hoeffding_tree_classifier) |
 | [Sequential tests and regimes](MODELS.md#sequential-tests-and-regimes) | [`seqtest`](#seqtest) · [`corrchange`](#corrchange) · [`bocpd`](#bocpd) · [`hmm`](#hmm) · [`hawkes`](#hawkes) |
 | [Bandits and anomaly detection](MODELS.md#bandits-and-anomaly-detection) | [`bandit`](#bandit) · [`half_space_trees`](#half_space_trees) · [`random_cut_forest`](#random_cut_forest) |
 
@@ -684,6 +684,22 @@ Under `emit_distances=True, emit_inertia=True`, it also writes:
 | `dist_0` | `f64` | distance from the row to center `<j>`, in EW standard deviations under `standardize` and in the features' own units otherwise | where `cluster` is |
 | `dist_1` | `f64` | distance from the row to center `<j>`, in EW standard deviations under `standardize` and in the features' own units otherwise | where `cluster` is |
 | `inertia` | `f64` | exponentially weighted sum of squared distances to the nearest center accumulated before this row | where `cluster` is |
+
+## `gmm`
+
+The fields of `rp.spec.gmm("m", features=["x0", "x1"], half_life=50.0, n_components=2)`:
+
+| field | dtype | what it holds | also null |
+|---|---|---|---|
+| `cluster` | `i64` | the most responsible component, from 0, read before the row is learned from | while withheld, which includes every row before the start: the start waits until its buffer identifies its components, tells them from one fewer and stops moving |
+| `log_density` | `f64` | the row's log-density under the mixture, `log f(x)` | while withheld, which includes every row before the start: the start waits until its buffer identifies its components, tells them from one fewer and stops moving |
+| `dist` | `f64` | the row's Mahalanobis distance to `cluster`'s component | while withheld, which includes every row before the start: the start waits until its buffer identifies its components, tells them from one fewer and stops moving |
+| `membership_0` | `f64` | component `<j>`'s responsibility for the row, from 0; they sum to 1 | while withheld, which includes every row before the start: the start waits until its buffer identifies its components, tells them from one fewer and stops moving |
+| `membership_1` | `f64` | component `<j>`'s responsibility for the row, from 0; they sum to 1 | while withheld, which includes every row before the start: the start waits until its buffer identifies its components, tells them from one fewer and stops moving |
+| `weight_sum` | `f64` | accumulated weight before the model learns this row, and before its own decay ([shared field](#fields-most-models-write)) | never |
+| `settled_frac` | `f64` | how far the model had come toward its steady state under decay before this row ([shared field](#fields-most-models-write)) | where nothing decays |
+| `withheld_reason` | `enum` | why the row's fields are null, as for every model, and two reasons only a `gmm` spec's `Enum` holds, after the shared ones: `not_converged`, a start whose fit still moves between tries of its buffer, and `above_max_state_bytes`, a buffer at its `max_state_bytes` with no start, which is never forced. Before the start, `below_warm_rows` until the start is first tried, then `not_identified` or `not_separated` for the condition that failed | where nothing was withheld |
+| `coef` | `list[f64]` | the numbers behind the fit as one list ([shared field](#fields-most-models-write)) | on every row but those `coef_every` or `max_rows_between_coefs` fills (by default, each group's last row not skipped in each chunk), and before the model has anything to report |
 
 ## `micro`
 
