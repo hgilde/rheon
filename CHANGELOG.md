@@ -3373,6 +3373,20 @@ model that only the new build has is listed as an addition and passes.
 
 ### Performance
 
+- **`ewridge` sets its prediction slots to NaN without a call into the C
+  library.** On macOS, filling a slice with a pattern wider than a byte is
+  a call to `memset_pattern16`, whatever its length, and a row of
+  `ewridge` made that call for its one slot: 3% of the row's time in a
+  sampled profile on arm64. The one to four slots a row usually has are
+  now written one at a time, the same writes. Together with the next
+  entry, on arm64 the standard case (5 features) runs 2,068 instructions
+  a row where it ran 2,131 (v2.0.0: 1,960), counted by the process's
+  retired-instruction counter around a block of 1,000 rows, and times
+  0.95-0.96 of the build before in both code layouts (ABBA, 30 rounds, two
+  runs each, load 3-5; an identical binary's median 1.00); through the
+  bank, 0.97-1.00 on one stream and 0.98-1.00 on 1,000 groups. Outputs and
+  states unchanged to the bit. x86-64 is not timed yet.
+
 - **`ftrl` without `standardize` no longer reads its scaler's warm-up
   every row.** The read, one row's weight and Kish's count from sums of
   squares kept at a power of two of their own, fed only the scaler, which
