@@ -646,7 +646,7 @@ interaction columns as plain Polars expressions.** None holds state or reads
 across rows, so they need no `with_windows`, stream in any `LazyFrame` query,
 and give identical numbers under any chunking.
 
-- **`rp.ops.bspline(input, knots, *, degree=3, include_bias=False, extrapolate="constant")`**
+- **`rp.ops.bspline(input, knots, *, degree=3, include_bias=False, extrapolation="constant")`**
   builds clamped B-spline basis functions on strictly increasing knots
   `[k_0, ..., k_{K-1}]` (repeating both boundary knots with multiplicity
   `degree + 1`), matching `scipy.interpolate.BSpline.design_matrix` and R's
@@ -661,7 +661,7 @@ and give identical numbers under any chunking.
 - **`rp.ops.hinge(input, knots)`** emits only the piecewise-linear hinge columns
   `max(0, x - k)` for each knot `k` (leaving `input` itself to the model's
   feature list when a baseline slope is wanted).
-- **`rp.ops.interactions(cols, *, degree=2, include_self=False, separator="_x_")`**
+- **`rp.ops.interactions(inputs, *, degree=2, include_self=False, separator="_x_")`**
   emits every product of order `2` through `degree` in lexicographic order,
   matching the nonlinear columns of scikit-learn's `PolynomialFeatures`.
 

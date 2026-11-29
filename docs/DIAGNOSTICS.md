@@ -1217,9 +1217,9 @@ runs.
 
 - **`rp.eval.diebold_mariano`** also supports `loss="squared"|"absolute"|"pinball"|"linex"`
   (with `quantile` or `linex_a`), Harvey, Leybourne and Newbold's (1997)
-  small-sample scaling (`hln=True`), Student-t p-values (`reference="t"`), and
+  small-sample scaling (`harvey_correction=True`), Student-t p-values (`reference="t"`), and
   one-sided tests (`alternative="greater"|"less"`), while keeping the original
-  `hln=False`, `reference="normal"`, `alternative="two-sided"` defaults.
+  `harvey_correction=False`, `reference="normal"`, `alternative="two-sided"` defaults.
 - **`rp.eval.giacomini_white`** tests equal *conditional* predictive ability
   (Giacomini and White 2006) by testing `E[h_t · d_{t+1}] = 0` against
   instruments `h_t` (a constant, `instrument_lags` lags, and optional extra
@@ -1276,7 +1276,7 @@ prediction's `withheld_reason` names the gate that held it:
 | `min_settled_frac` | `below_min_settled_frac` |
 | `min_weight` | `below_min_weight` |
 | `max_error_inflation` | `above_max_error_inflation` |
-| `warm_rows` (`kmeans`, `hmm`, `bocpd`): the rows a model learns from before it has seeded its centers, states or prior; `kalman`'s rows before a target's prior is sized; the rows `garch` buffers for a target's start (`start_rows`, `start_span`), and `dcc` for its margins' and its own; the rows before `deco`'s standardizer holds more than five effective rows, while it has no level | `below_warm_rows` |
+| `warm_rows` (`kmeans`, `hmm`, `bocpd`): the rows a model learns from before it has seeded its centers, states or prior; `kalman`'s rows before a target's prior is sized; the rows `garch` buffers for a target's start (`warm_rows`, `warm_span`), and `dcc` for its margins' and its own; the rows before `deco`'s standardizer holds more than five effective rows, while it has no level | `below_warm_rows` |
 | none, the solve itself (`ewridge`): a fit whose normal equations are past the condition at which a solve keeps a digit, see [`ewridge`](MODELS.md#ewridge--exponentially-weighted-ridge-regression) | `ill_conditioned` |
 | none, the learning rate itself (`sgd`): a target whose recent steps' gains have a mean square above twice their mean, so each step grows its own row's residual and the fit diverges | `unstable_rate` |
 | none, the evidence itself (`garch`): a start whose likelihood-ratio statistic against a constant variance is under χ² at 0.999 for the restrictions that puts on the process, so its rows do not identify the process; it buffers more rows and refits, see [`garch`](MODELS.md#garch--how-large-will-the-next-return-be); `dcc`'s start, whose statistic against constant correlation falls short the same way, see [`dcc`](MODELS.md#dcc--how-do-the-correlations-move-from-row-to-row) | `not_identified` |
@@ -1512,7 +1512,7 @@ Each claim on this page that is not measured here rests on one of these.
 | Engle, R. F. (1982). Autoregressive conditional heteroscedasticity with estimates of the variance of United Kingdom inflation. *Econometrica* 50(4), 987–1007. | `arch_lm` |
 | Gama, J., Medas, P., Castillo, G. and Rodrigues, P. (2004). Learning with drift detection. *Advances in Artificial Intelligence – SBIA 2004*, Lecture Notes in Computer Science 3171, 286–295. Springer. | `drift_kind="ddm"` |
 | Giacomini, R. and White, H. (2006). Tests of conditional predictive ability. *Econometrica* 74(6), 1545–1578. | `rp.eval.giacomini_white` |
-| Harvey, D., Leybourne, S. and Newbold, P. (1997). Testing the equality of prediction mean squared errors. *International Journal of Forecasting* 13(2), 281–291. | `hln=True` in `rp.eval.diebold_mariano` |
+| Harvey, D., Leybourne, S. and Newbold, P. (1997). Testing the equality of prediction mean squared errors. *International Journal of Forecasting* 13(2), 281–291. | `harvey_correction=True` in `rp.eval.diebold_mariano` |
 | Hinkley, D. V. (1971). Inference about the change-point from cumulative sum tests. *Biometrika* 58(3), 509–523. | the Page-Hinkley detector behind `drift` |
 | Howard, S. R., Ramdas, A., McAuliffe, J. and Sekhon, J. (2021). Time-uniform, nonparametric, nonasymptotic confidence sequences. *Annals of Statistics* 49(2), 1055–1080. | `method="cm_eb"` in `rp.eval.mean_seqtest` |
 | Jarque, C. M. and Bera, A. K. (1980). Efficient tests for normality, homoscedasticity and serial independence of regression residuals. *Economics Letters* 6(3), 255–259. | `jarque_bera` |

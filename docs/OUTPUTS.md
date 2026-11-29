@@ -556,7 +556,7 @@ Under `distinct_precision=12`, it also writes:
 
 ## `garch`
 
-The fields of `rp.spec.garch("m", targets=["y"], start_rows=50, forecast_rows=[5])`:
+The fields of `rp.spec.garch("m", targets=["y"], warm_rows=50, forecast_rows=[5])`:
 
 | field | dtype | what it holds | also null |
 |---|---|---|---|
@@ -571,7 +571,7 @@ The fields of `rp.spec.garch("m", targets=["y"], start_rows=50, forecast_rows=[5
 
 ## `dcc`
 
-The fields of `rp.spec.dcc("m", targets=["y", "x0"], half_life=50.0, margins="none", a=0.05, b=0.9, start_rows=50)`:
+The fields of `rp.spec.dcc("m", targets=["y", "x0"], half_life=50.0, margins="none", alpha=0.05, beta=0.9, warm_rows=50)`:
 
 | field | dtype | what it holds | also null |
 |---|---|---|---|
@@ -601,7 +601,7 @@ The fields of `rp.spec.realized("m", targets=["y"], half_life=50.0, lm_window_ro
 | `tq_y` | `f64` | the tripower quarticity of `<t>`'s returns before this row | while withheld |
 | `bns_y` | `f64` | Barndorff-Nielsen and Shephard's adjusted ratio test of `<t>`'s returns before this row: a standard normal without jumps, large and positive with them | while withheld, and where `rv_<t>` or `bv_<t>` is 0 |
 | `lm_y` | `f64` | Lee and Mykland's statistic of this row's `<t>`: the return over the volatility of the returns before it; `sqrt(2/π)` times it is a standard normal without a jump | while withheld, where the row has no `<t>`, and where the volatility of the returns before it is 0 |
-| `lm_jump_y` | `bool` | whether `lm_<t>` is a jump at confidence `lm_confidence`, by Lee and Mykland's test | where `lm_<t>` is, and where the count of returns is 1 or less |
+| `lm_jump_y` | `bool` | whether `lm_<t>` is a jump at significance `lm_alpha`, by Lee and Mykland's test | where `lm_<t>` is, and where the count of returns is 1 or less |
 | `weight_sum` | `f64` | accumulated weight before the model learns this row, and before its own decay ([shared field](#fields-most-models-write)) | never |
 | `settled_frac` | `f64` | how far the model had come toward its steady state under decay before this row ([shared field](#fields-most-models-write)) | where nothing decays |
 | `withheld_reason` | `enum` | why the row's predictions are null ([shared field](#fields-most-models-write)) | where nothing was withheld |
@@ -614,7 +614,7 @@ The fields of `rp.spec.power_variation("m", targets=["y"], half_life=50.0, terms
 |---|---|---|---|
 | `rv_y` | `f64` | the realized variance of `<t>`'s returns before this row, the sum of their squares | while withheld |
 | `lrv_y` | `f64` | a term named `lrv`, here a Parzen kernel sum of `<t>`'s returns before this row at a bandwidth of 3: each term's field is named `<term>_<t>` | while withheld |
-| `n_y` | `f64` | the count of `<t>`'s returns the terms are of: the returns a window holds, or Kish's effective count of their decayed weights | while withheld |
+| `n_kish_y` | `f64` | the count of `<t>`'s returns the terms are of: the returns a window holds, or Kish's effective count of their decayed weights | while withheld |
 | `weight_sum` | `f64` | accumulated weight before the model learns this row, and before its own decay ([shared field](#fields-most-models-write)) | never |
 | `settled_frac` | `f64` | how far the model had come toward its steady state under decay before this row ([shared field](#fields-most-models-write)) | where nothing decays |
 | `withheld_reason` | `enum` | why the row's predictions are null ([shared field](#fields-most-models-write)) | where nothing was withheld |
@@ -692,10 +692,10 @@ The fields of `rp.spec.gmm("m", features=["x0", "x1"], half_life=50.0, n_compone
 | field | dtype | what it holds | also null |
 |---|---|---|---|
 | `cluster` | `i64` | the most responsible component, from 0, read before the row is learned from | while withheld, which includes every row before the start: the start waits until its buffer identifies its components, tells them from one fewer and stops moving |
-| `log_density` | `f64` | the row's log-density under the mixture, `log f(x)` | while withheld, which includes every row before the start: the start waits until its buffer identifies its components, tells them from one fewer and stops moving |
+| `loglik` | `f64` | the row's log-density under the mixture, `log f(x)` | while withheld, which includes every row before the start: the start waits until its buffer identifies its components, tells them from one fewer and stops moving |
 | `dist` | `f64` | the row's Mahalanobis distance to `cluster`'s component | while withheld, which includes every row before the start: the start waits until its buffer identifies its components, tells them from one fewer and stops moving |
-| `membership_0` | `f64` | component `<j>`'s responsibility for the row, from 0; they sum to 1 | while withheld, which includes every row before the start: the start waits until its buffer identifies its components, tells them from one fewer and stops moving |
-| `membership_1` | `f64` | component `<j>`'s responsibility for the row, from 0; they sum to 1 | while withheld, which includes every row before the start: the start waits until its buffer identifies its components, tells them from one fewer and stops moving |
+| `p_0` | `f64` | component `<j>`'s responsibility for the row, from 0; they sum to 1 | while withheld, which includes every row before the start: the start waits until its buffer identifies its components, tells them from one fewer and stops moving |
+| `p_1` | `f64` | component `<j>`'s responsibility for the row, from 0; they sum to 1 | while withheld, which includes every row before the start: the start waits until its buffer identifies its components, tells them from one fewer and stops moving |
 | `weight_sum` | `f64` | accumulated weight before the model learns this row, and before its own decay ([shared field](#fields-most-models-write)) | never |
 | `settled_frac` | `f64` | how far the model had come toward its steady state under decay before this row ([shared field](#fields-most-models-write)) | where nothing decays |
 | `withheld_reason` | `enum` | why the row's fields are null, as for every model, and two reasons only a `gmm` spec's `Enum` holds, after the shared ones: `not_converged`, a start whose fit still moves between tries of its buffer, and `above_max_state_bytes`, a buffer at its `max_state_bytes` with no start, which is never forced. Before the start, `below_warm_rows` until the start is first tried, then `not_identified` or `not_separated` for the condition that failed | where nothing was withheld |
@@ -848,11 +848,11 @@ The fields of `rp.spec.bandit("m", features=["x0"], half_life=50.0, arm="arm", a
 | `withheld_reason` | `enum` | why the row's predictions are null ([shared field](#fields-most-models-write)) | where nothing was withheld |
 | `coef` | `list[f64]` | the numbers behind the fit as one list ([shared field](#fields-most-models-write)) | on every row but those `coef_every` or `max_rows_between_coefs` fills (by default, each group's last row not skipped in each chunk), and before the model has anything to report |
 
-Under `policy="eps_greedy"`, it also writes:
+Under `policy="epsilon_greedy"`, it also writes:
 
 | field | dtype | what it holds | also null |
 |---|---|---|---|
-| `prob` | `f64` | selection probability of the recommended arm under `policy="eps_greedy"`: `1 - epsilon + epsilon / K` for the greedy arm, `epsilon / K` for a non-greedy arm | while withheld |
+| `p_arm` | `f64` | selection probability of the recommended arm under `policy="epsilon_greedy"`: `1 - epsilon + epsilon / K` for the greedy arm, `epsilon / K` for a non-greedy arm | while withheld |
 
 ## `half_space_trees`
 

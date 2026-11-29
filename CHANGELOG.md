@@ -31,6 +31,40 @@ model that only the new build has is listed as an addition and passes.
 
 ### Changed
 
+- **The names added since 2.0.0 follow one grammar** (PLAN 589; the user,
+  2026-11-29). None of them was in a release, so none is read under its old
+  name. Parameters: `ops.invert`'s `xtol`/`rtol` are `abs_tol`/`rel_tol`
+  (Polars' `is_close` words); `ddsketch`'s `alpha` is `relative_accuracy`;
+  `realized`'s `lm_confidence=0.99` is `lm_alpha=0.01`, the test's
+  significance; `garch` and `dcc`'s `start_rows`/`start_span` are
+  `warm_rows`/`warm_span`, and `dcc`'s `margin_start_*` are `margin_warm_*`
+  (the withheld reason was already `below_warm_rows`); `dcc`'s `a`, `b`, `g`
+  are `alpha`, `beta`, `gamma`, and its `coef` fields `coef_alpha`,
+  `coef_beta`, `coef_gamma`; `garch`'s `max_horizon_work` is
+  `max_forecast_work`; `glm`'s `step_cap` is `max_step`;
+  `ModelBank.vector_ar`'s `periods` is `steps`; `bandit`'s `l2` is `ridge`
+  and its policy `"eps_greedy"` is `"epsilon_greedy"`;
+  `hoeffding_tree_classifier`'s `leaf_prediction` words are `"majority"`,
+  `"naive_bayes"` and `"adaptive"` (default), where they were `"majority"`,
+  `"nb"` and `"nba"`; `ops.bspline`'s `extrapolate` is `extrapolation`;
+  `ops.interactions`'s `cols` is `inputs`; `eval.diebold_mariano`'s `hln` is
+  `harvey_correction`. Output fields: `garch` and `dcc`'s `variance_<t>`,
+  `variance_h<h>_<t>` and `variance_sum_h<h>_<t>` are `var_<t>`,
+  `var_h<h>_<t>` and `var_sum_h<h>_<t>`; `garch`'s `std_resid_<t>` is
+  `zscore_<t>`; `gmm`'s `log_density` is `loglik` and its `membership_<j>`
+  `p_<j>`; `bandit`'s `prob` is `p_arm`; `spectral`'s `power_<t>_p<i>` is
+  `power_p<i>_<t>`; `emit_target_weight`'s `weight_<t>` is
+  `weight_sum_<t>`; `power_variation`'s `n_<t>` is `n_kish_<t>` (Kish's
+  effective count, which a term may not be named); the withheld reason
+  `input_negative` is `feature_negative`. Defaults: `bandit`,
+  `half_space_trees` and `random_cut_forest` take `seed=None`, which is 0,
+  as `kmeans`, `hmm` and `gmm` do; `gmm` writes `reg_covar=1e-6`,
+  `delta_bic=10.0`, `n_init=1`, `max_iter=100` and `tol=1e-3` in its
+  signature; the resolved `gmm` covariance reads `"full"`. `ar(select=)`
+  gains `"hqic"`, as `vector_ar`'s. The API snapshot lists each
+  `drift_options` key by `drift_kind`. A state a kept schema holds names a
+  renamed `garch` or `glm` setting by its old key and loads under the new one.
+
 - **Adaptive first-principles start and refit gates replace fixed row windows in
   `garch`, `dcc`, `glm`, and `expectile`, alongside principled warmups, Kish
   `df_NW`, and zero-weight gating across binning, changepoints, trees,
@@ -41,8 +75,8 @@ model that only the new build has is listed as an addition and passes.
     and variance-targeting ARMA(1,1) SE) alongside LR and Newton decrement, and
     replaced the fixed 2,000-row (`garch`) and 500-row (`dcc`) defaults with
     adaptive doubling gated on quadratic-basin RPEM handoff Fisher/Bollerslev–Wooldridge
-    sandwich SEs bounded by `max_state_bytes` (explicit `start_rows` and
-    `start_span` unchanged).
+    sandwich SEs bounded by `max_state_bytes` (explicit `warm_rows` and
+    `warm_span` unchanged).
   - **`glm` and `expectile`**: removed the fixed `max(200, 10*k)` refit
     default and the hard `k > 100` cliff in favour of adaptive doubling batch
     IRLS refits gated on Kish effective sample size / leverage
@@ -68,7 +102,7 @@ model that only the new build has is listed as an addition and passes.
   `rp.stream.merge(by -> group)`; `rp.ops.stl`/`mstl(window -> window_rows)`;
   `CommonKwargs` `feature_ks_window`/`feature_ks_recent` →
   `feature_ks_window_rows`/`feature_ks_recent_rows`; `rp.spec.realized`
-  `lm_window` → `lm_window_rows` and `lm_beta` → `lm_confidence`;
+  `lm_window` → `lm_window_rows` and `lm_beta` → `lm_alpha` (the significance, one minus the old confidence);
   `rp.spec.kalman` `alpha`/`beta`/`kappa` → `ukf_alpha`/`ukf_beta`/`ukf_kappa`;
   `rp.spec.huber(huber_norm -> norm)`; `rp.spec.ewm_moments(se -> emit_se)`;
   `ModelBank.vector_ar(stderr -> se)`; `rp.ops.ewm_profile(offset -> origin,
@@ -414,7 +448,7 @@ model that only the new build has is listed as an addition and passes.
     (`emit_cooks_distance`), and per-coefficient DFBETAS (`emit_dfbetas`),
     verified against `statsmodels` and `mapie`.
   - **Forecast comparison tests** (PLAN 521): `rp.eval.diebold_mariano` gains
-    Harvey-Leybourne-Newbold finite-sample scaling (`hln=True`), Student-t
+    Harvey-Leybourne-Newbold finite-sample scaling (`harvey_correction=True`), Student-t
     reference (`reference="t"`), custom `loss` (`"squared"`, `"absolute"`,
     `"pinball"`, `"linex"`, or callable), and one-sided `alternative`; new
     `rp.eval.giacomini_white` (pure-Python HAC Wald conditional predictive
@@ -515,11 +549,11 @@ model that only the new build has is listed as an addition and passes.
   45.0 µs/row (98.2 KiB) ranks at `rank_every_rows=10` (260.5 µs at 1), and
   54.5 µs/row (130.6 KiB) combined at `rank_every_rows=10` (269.3 µs at 1).
 - **`hoeffding_tree_classifier` and `hoeffding_tree_regressor`: online Hoeffding trees under a per-group byte cap** (PLAN 503; the user, 2026-11-27).
-  - `rp.spec.hoeffding_tree_classifier` fits Domingos and Hulten's Very Fast Decision Tree (VFDT) with per-feature per-class Gaussian observers (`n_splits = 10`), information-gain, Gini or Hellinger (2-class) splits, and majority-class, naive Bayes or adaptive naive Bayes (`"nba"`, default) leaf predictions. Writes `ew_class`'s outputs (`class`, `p_<label>` per declared class, `weight_sum`, `settled_frac`, `withheld_reason`) with no `coef`. Uses null-split merit `0.0` under `merit_preprune = True`, leaves zero-weight rows out of every count and observer bound (hard rule 9), and keeps deactivated leaves permanently inactive.
+  - `rp.spec.hoeffding_tree_classifier` fits Domingos and Hulten's Very Fast Decision Tree (VFDT) with per-feature per-class Gaussian observers (`n_splits = 10`), information-gain, Gini or Hellinger (2-class) splits, and majority-class, naive Bayes or adaptive naive Bayes (`"adaptive"`, default) leaf predictions. Writes `ew_class`'s outputs (`class`, `p_<label>` per declared class, `weight_sum`, `settled_frac`, `withheld_reason`) with no `coef`. Uses null-split merit `0.0` under `merit_preprune = True`, leaves zero-weight rows out of every count and observer bound (hard rule 9), and keeps deactivated leaves permanently inactive.
   - `rp.spec.hoeffding_tree_regressor` fits an incremental mean-leaf regression tree per target with bounded Quantization Observers (`radius = 0.25`, `max_slots = 32`) and variance-reduction splits (`min_samples_split = 5.0`), scoring the exact symmetric partition `{slots <= i - 1} | {slots >= i}` via prefix/suffix merges with unaliased child statistics. Supports multiple targets, sparse nulls, formula targets, and all residual diagnostics (linear-only readings refused, no `coef`).
   - Both models enforce `max_state_bytes` (default 256 KiB, ceiling 64 MiB; multi-target regressors divide the group cap equally across targets; `hoeffding_tree_regressor` warns when `len(features) >= 20` and `max_state_bytes < 1 MiB`) by pausing splits and deactivating the lowest-promise leaves' observers (rechecked every 1,000 learned rows, persisted in state) rather than refusing rows. Both take frequency weights, refuse `half_life`, `lam`, `min_settled_frac` and hard windows, and route every transcendental through pure-Rust `libm` for cross-platform bit-identity. Two `ModelState` variants added in schema 72 (unreleased) with frozen fixtures (`hoeffding_tree_classifier`, `hoeffding_tree_classifier_capped`, `hoeffding_tree_regressor`, `hoeffding_tree_regressor_capped`, and `bank_hoeffding_tree`).
 - **`bandit`, `half_space_trees` and `random_cut_forest`: contextual bandits and streaming anomaly detectors** (PLAN 504, 507; the user, 2026-11-27).
-  - `rp.spec.bandit` fits disjoint per-arm exponentially weighted ridge models (`policy="linucb"` default, `"thompson"`, `"eps_greedy"`), emitting out-of-sample `arm`, `score`, `score_<arm>` (and `prob` under `"eps_greedy"`), with counter-based Philox4x64-10 draws keyed by spec name and step for chunk-invariant reproducibility across platforms. Supports decay (`half_life`/`lam`), frequency weights, `fit_intercept`, and `max_state_bytes` (default 256 KiB, ceiling 64 MiB). Verified against `mabwiser` and longhand definitions across 50 seeds.
+  - `rp.spec.bandit` fits disjoint per-arm exponentially weighted ridge models (`policy="linucb"` default, `"thompson"`, `"epsilon_greedy"`), emitting out-of-sample `arm`, `score`, `score_<arm>` (and `p_arm` under `"epsilon_greedy"`), with counter-based Philox4x64-10 draws keyed by spec name and step for chunk-invariant reproducibility across platforms. Supports decay (`half_life`/`lam`), frequency weights, `fit_intercept`, and `max_state_bytes` (default 256 KiB, ceiling 64 MiB). Verified against `mabwiser` and longhand definitions across 50 seeds.
   - `rp.spec.half_space_trees` implements Tan, Ting and Liu's Half-Space Trees with fixed tumbling reference/working windows (`n_trees=10`, `height=8`, `window_rows=250`, optional per-feature `limits`, Philox4x64-10 seeding), emitting normalized anomaly `score` in `[0, 1]` after the first tumbling window (`below_warm_rows` until warm). Matches `river.anomaly.HalfSpaceTrees` to the bit on shared trees.
   - `rp.spec.random_cut_forest` implements Guha et al.'s Robust Random Cut Forest (`n_trees=40`, `tree_size=256`, `shingle_size=1`, Philox4x64-10 seeding) with uniform cut dimension selection over bounding-box spans and incremental CoDisp scoring (`score >= 0`, `below_warm_rows` until `shingle_size` consecutive rows fill the buffer). Both anomaly models enforce `max_state_bytes` at spec validation (up to 64 MiB ceiling), ignore zero-weight rows (hard rule 9), and add schema-72 (unreleased) frozen fixtures (`bandit`, `half_space_trees`, `random_cut_forest`, and `bank_bandit_anomaly`).
 - **HC0–HC3 robust standard errors, linear equality constraints, and top-level `max_state_bytes`** (PLAN 512, 516; the user, 2026-11-27).
@@ -529,7 +563,7 @@ model that only the new build has is listed as an addition and passes.
 - **Streaming and evaluation interval/loss scores, plus asymmetric, multi-level and p-value conformal variants** (PLAN 513, 515; the user, 2026-11-27).
   - `emit_metrics` now accepts either a boolean (`True` keeps the exact 2.0.0 `ic`/`r2`/`hit_rate` trio and state layout) or a list choosing from `["ic", "r2", "hit_rate", "mae", "pinball", "log_loss", "coverage", "width", "winkler"]`, with optional `metric_quantiles` (`pinball_q<tau>_<slot>`) and pure-Rust `libm::log` streaming `log_loss` on binary logistic models (clipped to `[eps, 1 - eps]` matching `scikit-learn`). `rp.eval.metrics()` and `rp.eval.window_metrics()` gain `mae`, `pinball`, and `d2_pinball` without changing default outputs, and `rp.eval.interval_metrics()` adds `coverage`, `mean_width`, `winkler`, and equal-count size-stratified coverage (`ssc`).
   - `conformal` accepts either a scalar float (2.0.0 bit-exact legacy outputs and state) or a sorted list of levels in `(0, 1)` emitting non-crossing `lo_c<lvl>_<slot>`, `hi_c<lvl>_<slot>`, and `coverage_c<lvl>_<slot>`. `conformal_symmetric=False` adds signed lower/upper tail multipliers compatible with `conformal_rate="auto"`, `embargo`, and `label_clock`. `emit_conformal_p=True` emits out-of-sample unsmoothed conformal p-values over a bounded row ring (`conformal_p_window_rows`, default 1,000) or clock span (`conformal_p_window_size`) enforcing `max_state_bytes` and hard rule 9. Verified across 50-seed oracle grids against `scikit-learn`, `river`, `mapie`, and `crepes` (schema 72, unreleased; new frozen fixture `bank_conformal_scores`).
-- **`emit_target_weight` writes `weight_<target>`, the weight that target's
+- **`emit_target_weight` writes `weight_sum_<target>`, the weight that target's
   `min_weight` reads** (PLAN 568; the user, 2026-11-23, from a workload
   report on 2.0.0). A row whose target is null teaches that target nothing
   but still adds to the shared `weight_sum`, so a row could show
@@ -695,15 +729,15 @@ model that only the new build has is listed as an addition and passes.
   nᵀ + b Q_t`, its targets the running means of the rows learned. Each
   series is standardized by its own GARCH(1,1) margin, `garch`'s model
   unchanged (`vol`, `dist`, `truncation`, `variance_targeting`,
-  `margin_start_rows`, `margin_start_span`), or taken as a standardized
+  `margin_warm_rows`, `margin_warm_span`), or taken as a standardized
   residual already (`margins="none"`). Each row reports, before it is
   learned, every series' variance, every pair's correlation `corr_<a>_<b>`
-  and its Gaussian log-density; `coef` holds `a`, `b` (and `g`). The
-  parameters are given (`a`, `b`, `g`) or learned by recursive
+  and its Gaussian log-density; `coef` holds `alpha`, `beta` (and `gamma`). The
+  parameters are given (`alpha`, `beta`, `gamma`) or learned by recursive
   quasi-likelihood, `θ ← Proj_H(θ + r H⁻¹ g)` with the expected information,
-  after a start of `start_rows` rows (500) or a `start_span` of the clock
+  after a start of `warm_rows` rows (500) or a `warm_span` of the clock
   fitted by the model's own projected Fisher scoring. Both are held at
-  every row in `a, b, g ≥ 0`, `a + b + δ g ≤ 1 − 10⁻⁴`, `δ` the largest
+  every row in `α, β, γ ≥ 0`, `α + β + δ γ ≤ 1 − 10⁻⁴`, `δ` the largest
   eigenvalue of `Q̄^{−1/2} N̄ Q̄^{−1/2}`, exactly where every `Q` is positive
   definite. A Student-t margin fitted at or below 4 degrees of freedom is
   said once, as a warning. A decay (`half_life` or `lam`, required, `"inf"`
@@ -725,7 +759,7 @@ model that only the new build has is listed as an addition and passes.
   for DCC, 16.3 for ADCC) with the information positive definite, and is
   stepped from only at its optimum (the projected Newton step's predicted
   gain at most 1e-6 nats); a start that fails waits for twice its rows,
-  at most twice, then buffers afresh. `start_rows` takes any count from 1. Its cost through the bank, on arm64 only
+  at most twice, then buffers afresh. `warm_rows` takes any count from 1. Its cost through the bank, on arm64 only
   (an optimized build of the wheel without LTO, one thread, a load of 7 to
   9, the best of three runs of 200,000 rows): 0.4 µs a row at two and three
   series, 1.0 to 1.3 µs at five and 5.0 to 6.5 µs at ten, learned, about
@@ -1005,14 +1039,14 @@ model that only the new build has is listed as an addition and passes.
 
 - **`rheon.spec.ddsketch`: quantiles and tail means of each column within a
   relative accuracy** (PLAN 544). A spec of `type = "ddsketch"` takes its
-  columns as `targets`, the levels as `quantiles=[...]` and an `alpha`
+  columns as `targets`, the levels as `quantiles=[...]` and a `relative_accuracy`
   (default `tanh(1/128)`, about 0.0078), and writes `q<level>_<column>` and
   `es<level>_<column>` for each level and column, read before the row is
   added, beside `weight_sum`, `settled_frac` and `withheld_reason`; no
   `pred` or `coef`. Each column has its own DDSketch in each group (Masson,
   Rim and Lee's sketch with the `ddsketch` package's logarithmic mapping,
-  sparse stores), every quantile within `alpha` of the exact one and every
-  tail mean (the partial-mass rule over the buckets) within `alpha` times
+  sparse stores), every quantile within `relative_accuracy` of the exact one and every
+  tail mean (the partial-mass rule over the buckets) within `relative_accuracy` times
   the tail's mean magnitude; its buckets and quantiles are the `ddsketch`
   package's (3.0.1). `window_rows` or `window_size` (with `closed`) reads a
   window's rows alone, a ring taking each row out of its bucket exactly; a
@@ -1155,7 +1189,7 @@ model that only the new build has is listed as an addition and passes.
   Polars' own datetime arithmetic gives (`tests/test_refit_span.py`). How
   many rows a span holds the data decides, so its buffers are checked as
   they fill, as `hawkes`' and `expectile`'s clock windows and `garch`'s
-  `start_span` are: a warning past half of the cap, once a group, and an
+  `warm_span` are: a warning past half of the cap, once a group, and an
   error naming the group and the bytes at the row that would pass it
   (`expectile`'s and `glm`'s `max_state_bytes`). Refused beside
   `refit_rows`, and in `expectile` beside a window. Every span of the clock
@@ -1273,7 +1307,7 @@ model that only the new build has is listed as an addition and passes.
   IRLS (`refit_rows`, under `refit_budget`), since without a start 23 and
   34 of 50 Poisson and Gamma streams at 20 coefficients stuck or ran away;
   while the buffer fills its rows are held to a step of 1 in their own
-  linear predictor, and `step_cap` is the alternative with no buffer, at
+  linear predictor, and `max_step` is the alternative with no buffer, at
   1.5 to 2 times the refit's gap without decay. A row weight counts its row
   (statsmodels' `freq_weights`). Against statsmodels' `GLM` and glum over
   50 seeds at 20 coefficients the largest gap was 0.47, 0.33 and 0.61
@@ -1296,8 +1330,8 @@ model that only the new build has is listed as an addition and passes.
   `coef` holds the parameters.
   The parameters are learned by a recursive Gauss-Newton step on each row's
   score, `θ ← Proj_H(θ + a H⁻¹ g)`, projected onto the process's set in
-  `H`'s own metric, after a start of `start_rows` rows (2,000) or a
-  `start_span` of the clock fitted by the model's own projected Newton; a
+  `H`'s own metric, after a start of `warm_rows` rows (2,000) or a
+  `warm_span` of the clock fitted by the model's own projected Newton; a
   start that did not converge or sits on a bound doubles its rows and
   refits, at most twice. A t's `ν` is stepped as `ln(ν − 2)`. Variance
   targeting is an option of `garch` with normal innovations, with a
@@ -1337,9 +1371,9 @@ model that only the new build has is listed as an addition and passes.
 - **`garch`'s forecasts at several horizons, with their sums** (task 559,
   in place of the single `horizon` and its `forecast_<t>`): `forecast_rows`, a
   list of row counts or a dict naming them, gives per target and horizon
-  `h` the variance `h − 1` rows past the row, `variance_h<h>_<t>`, and the
-  sum of the variances over the `h` rows, `variance_sum_h<h>_<t>`, the
-  variance of the `h`-row return; horizon 1 is `variance_<t>` itself. Every
+  `h` the variance `h − 1` rows past the row, `var_h<h>_<t>`, and the
+  sum of the variances over the `h` rows, `var_sum_h<h>_<t>`, the
+  variance of the `h`-row return; horizon 1 is `var_<t>` itself. Every
   process takes them: GARCH and GJR by the recursion run ahead, FIGARCH by
   its weights over the forecasts and its ring, and EGARCH, which took one
   row only, by Nelson's closed form for normal innovations, the product of
@@ -1347,7 +1381,7 @@ model that only the new build has is listed as an addition and passes.
   simulation agrees within its sampling error). One pass makes every horizon
   and carries the sum, compensated; its work, the largest horizon times one
   step's (4, `truncation + 2` or 164 multiply-adds), is held under
-  `max_horizon_work`, 2^20 a target a row by default, refused at the spec
+  `max_forecast_work`, 2^20 a target a row by default, refused at the spec
   with the work it would take. Horizons count rows: the recursion steps once
   a learned row, so a span of the clock has no forecast. No state is added.
   The forecast's arithmetic is the single horizon's, `ω + P f` with `P = α
@@ -1382,7 +1416,7 @@ model that only the new build has is listed as an addition and passes.
   lagged by the caller. Under GARCH and GJR `π ≥ 0` and an input must be at
   least 0, so the variance stays positive: a row whose input is below 0
   reports nothing and is learned as a row of weight 0, named by a new
-  `withheld_reason`, `input_negative`, after `not_identified`. Under EGARCH
+  `withheld_reason`, `feature_negative`, after `not_identified`. Under EGARCH
   `π` and the input take any sign. The start's test against constant
   variance takes one more restriction an input (`π = 0`; 16.3 for `garch`
   with one, χ² at 0.999), a `π` at 0 is no bound that makes a start wait,
@@ -1454,7 +1488,7 @@ model that only the new build has is listed as an addition and passes.
 - **`power_variation`, power variation and kernel-weighted autocovariance
   sums** (task 555): each target a series of returns; each row reports,
   from the returns before it, each named term (`<term>_<t>`) and the count
-  of returns `n_<t>`. A term is a multipower sum of consecutive absolute
+  of returns `n_kish_<t>`. A term is a multipower sum of consecutive absolute
   returns at any powers, oldest first (`normalize` gives Barndorff-Nielsen
   and Shephard's multipower variation, so `realized`'s `rv`, `bv` and `tq`
   are terms, the first two to the bit, under a decay too), or a kernel sum `Σ r_j² + 2 Σ_h c_h
@@ -1515,8 +1549,8 @@ model that only the new build has is listed as an addition and passes.
 
 - **FIGARCH start identification uses `SE(d)` at `α = 0.001` instead of fixed
   row floors** (GARCH-8 (2); the user, 2026-11-27). Removed FIGARCH's
-  2,000-row `start_rows` floor (`start_rows >= 1`) and 50-row `start_span`
-  wait (`start_span` closes on the span directly); FIGARCH now gates start
+  2,000-row `warm_rows` floor (`warm_rows >= 1`) and 50-row `warm_span`
+  wait (`warm_span` closes on the span directly); FIGARCH now gates start
   acceptance on `SE(d) <= 1 / (2 sqrt(chi2_1(0.999)))` (about `0.1520`) from
   Kish-scaled expected Gaussian Fisher information, reusing `garch`'s own
   `α = 0.001` level on `d`'s `[0, 1)` domain with 0 state bytes added and 0
@@ -1614,7 +1648,7 @@ model that only the new build has is listed as an addition and passes.
   41, 17, 38 and 48 of 100 (Poisson, Gamma, Tweedie at 1.5, 2.5, 3). Now,
   on every learned row the start's cap does not hold (no refit, or once it
   has run), an upward step that would carry `η` past `ln y` is scaled, as
-  `step_cap` scales one, so that `η` lands on the root `u` in `(η, ln y]`
+  `max_step` scales one, so that `η` lands on the root `u` in `(η, ln y]`
   of the row's own proximal problem, `u − η + w q e^((1−p)u)(e^u − y) = 0`,
   `q = x̃'(λG + R I)⁻¹x̃` before the row (by Sherman-Morrison from the step
   already solved: no second solve), the smaller of its scale and a cap's
@@ -1662,7 +1696,7 @@ model that only the new build has is listed as an addition and passes.
   the Gamma's in closed form, the Tweedie's by Newton's passes), which lies
   between `η` and the link at `y`, and `G` takes the row at the smaller of
   its Fisher weights before and after. The start's cap of 1 no longer
-  holds a given-up group's rows under these links; `step_cap` still holds
+  holds a given-up group's rows under these links; `max_step` still holds
   `|u − η|`. Against statsmodels' `GLM` (held to the link's domain:
   restarted from the in-domain minimum where its IRLS settles on negative
   means) on 16 adversarial streams of 3,000 rows, 20 seeds each
@@ -1697,7 +1731,7 @@ model that only the new build has is listed as an addition and passes.
   stands and counts in `solve_failures` (under the Gamma's inverse link a
   start `1e15` times worse than the fit in reach was reported converged).
   A group past `refit_budget` kept no step cap where the spec left
-  `step_cap` out (a row moved its own `η` by 2.6); it now keeps the
+  `max_step` out (a row moved its own `η` by 2.6); it now keeps the
   start's cap of 1. A row whose score overflows (`x = 1e100` at `η = −30`)
   teaches nothing, as one whose Gram overflows does, where it left `1e298`
   in the Gram and froze that direction. The Tweedie deviance past the
@@ -2582,14 +2616,14 @@ model that only the new build has is listed as an addition and passes.
   with no count of tries** (Fable's W13 review, A1 to A3). The "`Q̄`
   positive definite" gate was a Cholesky pivot `> 0`, so a `Q̄` short of
   rank (fewer rows than series, two series the same) was passed or refused
-  by the rounding of an exact 0: at `start_rows = 1` four series once
+  by the rounding of an exact 0: at `warm_rows = 1` four series once
   started on two rows, and eight never on the 1, 2 and 4 rows they were
   tried at. It now refuses a condition number past `1 / (k ε)` (measured:
   at least 4.2 times that short of rank, at most `5·10⁻⁴` of it at `k`
   rows). A try that does not start keeps its buffer, which grows to what
   `max_state_bytes` holds and then keeps the latest rows, each try on rows
   the last did not see; it was dropped after two doublings, so at
-  `start_rows = 100` a stream identified at 1,000 rows was never looked at
+  `warm_rows = 100` a stream identified at 1,000 rows was never looked at
   past 400. A fit short of its optimum is withheld rather than stepped from
   once the doublings ran out, and the wait after it is `below_warm_rows`
   rather than the earlier try's `not_identified`. Where a start fires
@@ -2662,7 +2696,7 @@ model that only the new build has is listed as an addition and passes.
   would then hold, and that the bank learned none of the chunk.
 
 - **`output_index` tells `spectral`'s periods apart** (PLAN 491). Each
-  `power_<t>_p<k>` field's `component` is its period's place in
+  `power_p<k>_<t>` field's `component` is its period's place in
   `periods`; the fields of one target matched apart from their names.
 
 - **`garch` gives the same numbers on every platform** (W10's CI on

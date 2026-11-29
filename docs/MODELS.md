@@ -70,7 +70,7 @@ to start with for which question.
 | [`realized`](https://rheon-dev.github.io/rheon/spec.html#rheon.spec.realized) · [entry](#realized--how-much-did-it-move-and-did-it-jump) | accumulate | realized volatility and the jump tests on it, for each return series: realized variance, bipower and tripower variation, tripower quarticity, Barndorff-Nielsen and Shephard's ratio test, and Lee and Mykland's statistic of each return with its flag |
 | [`power_variation`](https://rheon-dev.github.io/rheon/spec.html#rheon.spec.power_variation) · [entry](#power_variation--power-variation-and-kernel-weighted-autocovariance) | accumulate | power variation and kernel-weighted autocovariance sums, for each return series: named multipower terms, kernel sums (Bartlett, Parzen, Tukey-Hanning, rectangular; flat-top or centered) and subsampled scales, with their count of returns |
 | [`tdigest`](https://rheon-dev.github.io/rheon/spec.html#rheon.spec.tdigest) · [entry](#tdigest--where-do-this-columns-quantiles-stand) | accumulate | quantiles of each column at the levels you list, from a merging t-digest whose error is uniform in rank, each level withheld until the rows identify it |
-| [`ddsketch`](https://rheon-dev.github.io/rheon/spec.html#rheon.spec.ddsketch) · [entry](#ddsketch--how-large-are-this-columns-quantiles-and-tails) | accumulate | quantiles and tail means of each column within a relative accuracy `alpha` of the value, from a DDSketch over every row or over a window of rows or of the clock |
+| [`ddsketch`](https://rheon-dev.github.io/rheon/spec.html#rheon.spec.ddsketch) · [entry](#ddsketch--how-large-are-this-columns-quantiles-and-tails) | accumulate | quantiles and tail means of each column within a relative accuracy `relative_accuracy` of the value, from a DDSketch over every row or over a window of rows or of the clock |
 | **[Clustering and classification](#clustering-and-classification)** | | put labels on rows |
 | [`kmeans`](https://rheon-dev.github.io/rheon/spec.html#rheon.spec.kmeans) · [entry](#kmeans--exponentially-weighted-k-means) | step | exponentially weighted k-means: cluster labels assigned before the row is learned from, with a split–merge move that finds a cluster born after seeding |
 | [`gmm`](https://rheon-dev.github.io/rheon/spec.html#rheon.spec.gmm) · [entry](#gmm--a-gaussian-mixture-by-online-em) | step | a Gaussian mixture by online EM: each row's responsibilities, log-density and most responsible component read before the row is learned, started from batch EM once its rows identify and separate the components |
@@ -2220,7 +2220,7 @@ G  = λ·G + w·min(W(η), W(u))·z zᵀ
 The root lies between `η` and the link at `y`, so the step never passes the
 target, and it is above 0 from any `η`. A refit given up past
 `refit_budget` starts from every coefficient at 0 in the same way.
-`step_cap` holds `|u − η|`. The Gamma's root has a closed form; the
+`max_step` holds `|u − η|`. The Gamma's root has a closed form; the
 Tweedie's takes two or three Newton passes a row.
 
 Measured against statsmodels' `GLM` on 16 adversarial streams of 3,000
@@ -2255,9 +2255,9 @@ rebuilt at that fit; the buffer is then freed. By default (with neither
 rows up to what `max_state_bytes` holds, with no feature-count cliff. It
 commits once the converged fit has `n_kish ≥ 16 edf` with `max_i h_i ≤ 1/16`
 (or ≥95% of rows at `h_i ≤ 1/32`), hits a decay plateau, or hits the byte cap. Explicit `refit_rows` fixes the row
-count, and `0` disables the refit so `step_cap = 1` stands in. While the
+count, and `0` disables the refit so `max_step = 1` stands in. While the
 buffer fills, each row's own step in `η` is held to 1, so the predictions
-before the refit are sound. `step_cap` instead holds each row's own step in
+before the refit are sound. `max_step` instead holds each row's own step in
 `η` to a bound, with no buffer, at a larger bias without decay.
 
 **Under the log link a step stops at the row's own target.** An upward
@@ -2268,7 +2268,7 @@ coefficients away. Without either remedy that happened on 17 of 100
 seeded streams of 300 rows for the Gamma and on 64 for the Tweedie at `p =
 3`. Under the default spec, one target 1000 times its draw did it on 14 to
 48 of 100. On each row the start's cap does not hold, a step that would
-carry `η` past `ln y` is scaled as `step_cap` scales one. It lands on the
+carry `η` past `ln y` is scaled as `max_step` scales one. It lands on the
 root in `(η, ln y]` of the row's own penalized deviance, and none of those
 seeds runs away. Rows it does not fire on take the step unchanged. It is a
 floor, not a remedy: the refit, or a cap, is what makes the fit accurate.
@@ -2946,7 +2946,7 @@ bank = rp.ModelBank([spec])
 last = bank.fit_predict(df)["v"][-1]
 print(f"a -> b: p = {last['causality0_p']:.0e}")
 print(f"b -> a: p = {last['causality1_p']:.2f}")
-irf = bank.vector_ar(table="irf", periods=2).filter(response="b", impulse="a")
+irf = bank.vector_ar(table="irf", steps=2).filter(response="b", impulse="a")
 print([(p, round(v, 2)) for p, v in irf.select("period", "value").rows()])
 ```
 
@@ -4369,8 +4369,8 @@ such a proof, Wintenberger's stable likelihood, bounds the recursion at the
 smallest variance it can reach. So it excludes persistent processes (`β`
 near 1) whose filter does contract.
 
-**The start.** The first `start_rows` rows of a target, or the rows of its
-first `start_span` of the clock, are fitted by projected Newton from a small
+**The start.** The first `warm_rows` rows of a target, or the rows of its
+first `warm_span` of the clock, are fitted by projected Newton from a small
 grid and replayed at the fit to build `H`. By default the start doubles
 adaptively from `max(64, next_power_of_two(8 n_free))` rows (64 for standard
 forms). They report nothing, as `below_warm_rows`. The Newton runs until
@@ -4385,7 +4385,7 @@ one.
 **It reports only a process its rows identify.** On returns with no
 conditional variance the likelihood is flat along a ridge, where `β` is not
 identified once `α` is 0, and any fit there is noise. Every process takes
-`start_rows` from 1 and closes `start_span` on the span itself with no
+`warm_rows` from 1 and closes `warm_span` on the span itself with no
 arbitrary row-count floor. A start's fit is stepped from only when its
 likelihood-ratio statistic against a constant variance, `2 (l_fit − l_const)`
 with the weights at Kish's count, reaches χ² at 0.999 for the restrictions a
@@ -4408,7 +4408,7 @@ with `SE(ln v̄) ≤ 1 / Φ⁻¹(0.9995) ≈ 0.304` on the sample variance targe
 `garch` and `gjr` further require `SE(ln(1 − P)) ≤ 2`, and all three
 GARCH/GJR forms require `SE(ln feedback) ≤ 1 / Φ⁻¹(0.99) ≈ 0.43`.
 Above the unit-domain bound, a two-sided 99.9% confidence interval spans the
-parameter's entire domain. When neither `start_rows` nor `start_span` is given (the adaptive doubling
+parameter's entire domain. When neither `warm_rows` nor `warm_span` is given (the adaptive doubling
 default), handing off to one-step recursive estimation without later batch
 refits requires tighter quadratic-basin bounds. Unit-domain dynamics must meet
 `SE ≤ 1 / (4 √χ²₁(0.999)) ≈ 0.076` (`1 / (6 √χ²₁(0.999)) ≈ 0.051` on t /
@@ -4503,7 +4503,7 @@ own to a rounding. The pass costs the largest horizon times one step's
 work: 4 multiply-adds for `garch` and `gjr`, `truncation + 2` for `figarch`,
 and 164 for `egarch`, whose step calls `exp` and `erfc` five times, each
 counted as 32. A spec whose forecasts would take more than
-`max_horizon_work` (2^20 a target a row by default) is refused, naming the
+`max_forecast_work` (2^20 a target a row by default) is refused, naming the
 work: that holds `garch` to horizons of 262,144 rows, `egarch` to 6,393 and
 `figarch` at 1,000 lags to 1,046. The forecasts add nothing to the state.
 
@@ -4512,8 +4512,8 @@ work: that holds `garch` to horizons of 262,144 rows, `egarch` to 6,393 and
 **The recursion is per observation.** A row's lags are the row before it,
 however far back on the clock that was, so a gap, a capped gap or a session
 change breaks nothing. None of the process's parameters has a duration
-form: `β` is a share of the last observation's variance, not of an hour's. The start is the one span: of rows, `start_rows`, or of the clock,
-`start_span`, a number of the clock column's units or a duration such as
+form: `β` is a share of the last observation's variance, not of an hour's. The start is the one span: of rows, `warm_rows`, or of the clock,
+`warm_span`, a number of the clock column's units or a duration such as
 `"1d"` on a temporal clock. A span's rows are the data's to decide, so their
 bytes are checked as they come: a warning past half of `max_state_bytes`,
 and a refusal at it. The horizons count rows and have no clock form: the
@@ -4621,25 +4621,25 @@ square root of its margin's variance read before the row, and `n_t` their
 negative parts:
 
 ```
-Q_{t+1} = (1 − a − b) Q̄ − g N̄ + a z_t z_tᵀ + g n_t n_tᵀ + b Q_t
+Q_{t+1} = (1 − α − β) Q̄ − γ N̄ + α z_t z_tᵀ + γ n_t n_tᵀ + β Q_t
 R_t     = diag(Q_t)^{−1/2} Q_t diag(Q_t)^{−1/2}
 Q̄ ← Q̄ + (w/W)(z zᵀ − Q̄),   N̄ ← N̄ + (w/W)(n nᵀ − N̄),   W ← λ W + w
 ```
 
 `R_t` is the correlation reported for row `t`. The targets `Q̄` and `N̄` are
 the weighted means of the rows learned, so the level the correlations
-revert to is the stream's own. `g = 0` is DCC(1,1): set `asymmetric=True`
+revert to is the stream's own. `γ = 0` is DCC(1,1): set `asymmetric=True`
 for the asymmetric model, whose correlations also answer joint negative
 returns. With `margins="none"` the targets are taken as standardized
 residuals already.
 
-**The set it holds** is `a, b, g ≥ 0` and `a + b + δ g ≤ 1 − 10⁻⁴`, with `δ`
+**The set it holds** is `α, β, γ ≥ 0` and `α + β + δ γ ≤ 1 − 10⁻⁴`, with `δ`
 the largest eigenvalue of `Q̄^{−1/2} N̄ Q̄^{−1/2}`. That is exactly where the
-intercept `(1 − a − b) Q̄ − g N̄` is positive semi-definite, so every `Q_t` is
+intercept `(1 − α − β) Q̄ − γ N̄` is positive semi-definite, so every `Q_t` is
 positive definite and every `R_t` a correlation matrix. It is also where a
 covariance-stationary `Q_t` exists, given innovations with a finite fourth
-moment: the recursions of `Q`'s mean and variance have the matrices `b I`
-and `b² I`, so `δ` enters only through positivity. A Student-t margin
+moment: the recursions of `Q`'s mean and variance have the matrices `β I`
+and `β² I`, so `δ` enters only through positivity. A Student-t margin
 fitted at or below 4 degrees of freedom has no fourth moment, and the bank
 says so once. The targets move, and `δ` with them, so the set is held at
 every row: parameters the targets have left outside are projected back onto
@@ -4664,8 +4664,8 @@ projects. With no decay `r = 1/(n + N)` after a start of `N` rows; under a
 half-life it floors at `1 − λ`, a tracking estimator whose targets and
 information forget at the same rate.
 
-**The start.** The correlation's first `start_rows` rows after the
-margins', or the rows of its first `start_span` of the clock, are buffered.
+**The start.** The correlation's first `warm_rows` rows after the
+margins', or the rows of its first `warm_span` of the clock, are buffered.
 Their weighted means are the targets, and the parameters are the maximum of
 their batch quasi-likelihood with `Q_1 = Q̄`, by the model's own projected
 Fisher scoring from a small grid, run to its rounding. The buffer is then
@@ -4681,26 +4681,26 @@ has an exact 0 eigenvalue that the factor computes with rounding of either
 sign. For learned parameters, the start also requires Kish effective sample size
 strictly above `k` and a positive-definite Fisher information matrix. The fit
 is withheld unless its likelihood-ratio statistic against constant correlation
-(`a = b = 0`, and `g = 0`) at Kish's count reaches χ² at 0.999: 13.8 for DCC's
+(`α = β = 0`, and `γ = 0`) at Kish's count reaches χ² at 0.999: 13.8 for DCC's
 two restrictions and 16.3 for ADCC's three. A passing fit is stepped from only
 at its optimum, with projected Newton gain at most `10⁻⁶` nats (including
 optima on a bound). Every parameter must also be localized inside `[0, 1)` at
-`α = 0.001`: the expected Fisher standard errors of `a`, `b` (and `δ g` for
+`α = 0.001`: the expected Fisher standard errors of `alpha`, `beta` (and `δ γ` for
 ADCC) at Kish's count must each be at most `1 / (2 √χ²₁(0.999)) ≈ 0.152`.
-Shock feedback `a + δ g > 0` and positive intercept separation
-`SE(ln(1 − P)) ≤ 2` must also hold. When neither `start_rows` nor `start_span` is given (the adaptive doubling
+Shock feedback `α + δ γ > 0` and positive intercept separation
+`SE(ln(1 − P)) ≤ 2` must also hold. When neither `warm_rows` nor `warm_span` is given (the adaptive doubling
 default), the handoff uses conservative Bollerslev–Wooldridge QML sandwich
 standard errors (`max(H_kish⁻¹, H_kish⁻¹ J_kish H_kish⁻¹)`). Heavy-tailed
 innovations then wait for the extra rows their larger score variance requires,
 with `max_se ≤ 1 / (4 √χ²₁(0.999)) ≈ 0.076`,
-`SE(ln(a + δ g)) ≤ 1 / Φ⁻¹(0.95) ≈ 0.608`, and `SE(ln(1 − P)) ≤ 2`. A start
+`SE(ln(α + δ γ)) ≤ 1 / Φ⁻¹(0.95) ≈ 0.608`, and `SE(ln(1 − P)) ≤ 2`. A start
 that fails any check keeps its rows and fits again once as many new rows
 have come as it held: twice its rows while `max_state_bytes` holds them,
 then the latest rows the cap holds, the oldest leaving as each new one
 comes. No count of tries ends the wait, and nothing is cleared, which could
 not cure a shortage of rows. While a fit is withheld, `withheld_reason`
 reads `not_identified`; while it is short of its optimum alone, the start's
-own warm-up, `below_warm_rows`. With `a` and `b` given there is nothing to
+own warm-up, `below_warm_rows`. With `alpha` and `beta` given there is nothing to
 identify, and the start waits only for a positive definite `Q̄`. Under a decay the evidence a buffer holds stops growing: its rows'
 weights are decayed to the last, so Kish's count of them is at most about
 `(1 + λ)/(1 − λ)`, 289 at a half-life of 100 rows. Give a half-life several
@@ -4721,8 +4721,8 @@ costs `O(p k³)` for `p` parameters: the factor and inverse of `R`, and `R⁻¹
 row `t` however far back on the clock it was. The decay acts on the clock,
 through the targets, the weight and the estimator's gain, so a half-life in
 clock units forgets the same at any row rate. Each start is a span of rows,
-`start_rows` and `margin_start_rows`, or of the clock, `start_span` and
-`margin_start_span`, a number of the clock column's units or a duration
+`warm_rows` and `margin_warm_rows`, or of the clock, `warm_span` and
+`margin_warm_span`, a number of the clock column's units or a duration
 such as `"1d"` on a temporal clock. A span's rows are the data's to decide,
 so their bytes are checked as they come: a warning past half of
 `max_state_bytes`, and a refusal at it.
@@ -4735,7 +4735,7 @@ targets and the estimate the same memory.
 #### Example
 
 **It recovers the process it did not see made.** This code simulates two
-series whose correlation follows a DCC at `(a, b) = (0.04, 0.93)` and prints
+series whose correlation follows a DCC at `(alpha, beta) = (0.04, 0.93)` and prints
 the fit after 20,000 rows:
 
 ```python
@@ -4745,14 +4745,14 @@ from rheon import polars as rp
 
 # Set the truth: the parameters and the level the correlations revert to.
 rng = np.random.default_rng(3)
-a, b, qbar = 0.04, 0.93, np.array([[1.0, 0.5], [0.5, 1.0]])
+alpha, beta, qbar = 0.04, 0.93, np.array([[1.0, 0.5], [0.5, 1.0]])
 
 # Simulate the process: each row's correlation from the rows before.
 q, rows = qbar.copy(), []
 for _ in range(20_000):
     d = np.sqrt(np.diag(q))
     z = np.linalg.cholesky(q / np.outer(d, d)) @ rng.standard_normal(2)
-    q = (1 - a - b) * qbar + a * np.outer(z, z) + b * q
+    q = (1 - alpha - beta) * qbar + alpha * np.outer(z, z) + beta * q
     rows.append(z)
 
 # Write the two series to a file.
@@ -4766,13 +4766,13 @@ bank.fit(pl.scan_parquet("z.parquet"))
 
 # Read the fit's terms by name and compare them with the truth.
 coef = {row["term"]: row["coef"] for row in bank.coef().iter_rows(named=True)}
-print(f"a: true 0.04, found {coef['a']:.2f}")
-print(f"b: true 0.93, found {coef['b']:.2f}")
+print(f"alpha: true 0.04, found {coef['alpha']:.2f}")
+print(f"beta: true 0.93, found {coef['beta']:.2f}")
 ```
 
 ```text
-a: true 0.04, found 0.04
-b: true 0.93, found 0.93
+alpha: true 0.04, found 0.04
+beta: true 0.93, found 0.93
 ```
 
 #### See also
@@ -4880,11 +4880,11 @@ size at the 1% cut between 0.008 and 0.016. The sums themselves are
 weighted, so they scale with the weights; `n`, `bns` and the flag do not.
 
 **Lee and Mykland's flag.** It is the paper's test of the largest `|lm|`
-among `n` returns, at confidence `lm_confidence` (0.99, a test at 1%):
+among `n` returns, at significance `lm_alpha` (0.01, a test at 1%):
 
 ```text
 C_n = √(2 ln n)/c - (ln π + ln ln n) / (2 c √(2 ln n))     S_n = 1 / (c √(2 ln n))
-lm_jump = (|lm| - C_n) / S_n > -ln(-ln lm_confidence)      c = √(2/π)
+lm_jump = (|lm| - C_n) / S_n > -ln(-ln(1 - lm_alpha))      c = √(2/π)
 ```
 
 `lm_window_rows = K` takes `σ_i` from the target's `K - 1` returns before the row
@@ -5109,7 +5109,7 @@ is in no window.
 
 #### The update
 
-With `γ = (1 + α)/(1 − α)`, a value `x > 0` goes to the bucket
+With `α` the `relative_accuracy` and `γ = (1 + α)/(1 − α)`, a value `x > 0` goes to the bucket
 `k = ⌈log_γ x⌉`, which covers `(γ^(k−1), γ^k]` and reads `2γ^k/(1 + γ)`,
 within `α` of every value in it. This is Masson, Rim and Lee's sketch (2019)
 with the `ddsketch` package's logarithmic mapping. A negative value goes to a second
@@ -5592,6 +5592,27 @@ scattered rows read 61% because many land near a ring and take its label.
 clusters, one of which stops halfway through as a fifth is born (a
 half-life of 1,000), the new cluster had a label 31 rows in.
 
+### Keeping a covariance invertible: four words
+
+A covariance estimated from a few rows has no inverse, and the models that
+score a row by its density or its Mahalanobis distance need one. Each model
+takes the word of the library it is held against, so there are four, and
+this table says what each does:
+
+| word | in | what it adds | does it fade? |
+|---|---|---|---|
+| `precision_prior` | `ew_cov`, `ew_class`, `hmm` | `ω I`, `ω = precision_prior · s` with `s` falling as rows arrive, to the co-moments (`hmm`'s states forget toward a prior and use it only where a feature has no pooled variance, or under `"tied"` and `learn=False`) | yes |
+| `reg_covar` | `gmm` | `reg_covar · I` to each component's covariance, as scikit-learn's `GaussianMixture(reg_covar=)` | no |
+| `reg_param` | `ew_class` | the mix `(1 − reg_param) · C + reg_param · I`, as scikit-learn's `QuadraticDiscriminantAnalysis(reg_param=)` | no |
+| `var_smoothing` | `ew_class` under `"diag"` | `var_smoothing · max_i (total variance)_i` to every class variance, as scikit-learn's `GaussianNB(var_smoothing=)` | no |
+| `shrinkage` | `ew_cov`, `ew_class` | a pull toward a target, `(1 − s) C + s T`, `s` estimated (`"ledoit_wolf"`, `"oas"`) or given, `T = μ I` or `shrinkage_target` | `s` is read afresh on each row |
+
+`precision_prior` is a ridge in the features' squared units that washes out
+as a state fills in, so a state predicts from its first row. The other
+words are fixed settings of the covariance a model keeps. A model that takes
+several refuses the pairs that regularize the same matrix (`reg_param`
+beside `var_smoothing` or `shrinkage`).
+
 ### `ew_class` — Gaussian classification on `ew_cov` moments
 
 *API:* [`rheon.spec.ew_class`](https://rheon-dev.github.io/rheon/spec.html#rheon.spec.ew_class) — *Rust:* [`ewclass.rs`](../crates/rheon-core/src/ewclass.rs) — *Outputs:* [fields](OUTPUTS.md#ew_class)
@@ -5730,8 +5751,8 @@ Each row walks from the root (`x[f] <= threshold` goes left) to a leaf and is
 scored before it is learned, writing `class` and `p_<label>` per declared class.
 Each leaf keeps class weights `n_c` and, while active, one Gaussian observer
 `(W, mean, S, min, max)` per feature and class. Under `"majority"`, the leaf
-predicts class shares `n_c / Σ n`; under `"nb"`, Gaussian naive Bayes once the
-leaf's weight reaches `nb_threshold`; under `"nba"` (the default), whichever of
+predicts class shares `n_c / Σ n`; under `"naive_bayes"`, Gaussian naive Bayes once the
+leaf's weight reaches `nb_threshold`; under `"adaptive"` (the default), whichever of
 the two has predicted more of the leaf's learned weight right. Every
 `grace_period` of learned weight, each feature scores `n_splits` equally spaced
 thresholds between its observed min and max via Gaussian CDF splits under
@@ -6696,7 +6717,7 @@ bit-exact across operating systems, chunkings, and save/resume boundaries.
 
 Disjoint linear contextual bandit over a logged arm and reward stream,
 supporting LinUCB (`policy="linucb"`), linear Thompson sampling
-(`policy="lints"`), and linear epsilon-greedy (`policy="eps_greedy"`).
+(`policy="lints"`), and linear epsilon-greedy (`policy="epsilon_greedy"`).
 Every row is scored strictly before the row's logged `(arm, reward)` is
 learned, and rows whose `arm` or `reward` is null (or whose weight is 0) are
 scored without modifying any arm's fit.
@@ -6705,7 +6726,7 @@ scored without modifying any arm's fit.
 
 Each arm `a` maintains an upper-triangular square-root QR factor `R_a` and
 transformed right-hand side `u_a` such that `R_aᵀ R_a = A_a` and
-`R_aᵀ u_a = b_a`, initialized to `R_a = √l2 · I` and `u_a = 0`. With
+`R_aᵀ u_a = b_a`, initialized to `R_a = √ridge · I` and `u_a = 0`. With
 `z = [1, x]` (or `x` when `fit_intercept=False`) and decay `λ`:
 
 ```text
@@ -6713,7 +6734,7 @@ theta_a = R_a⁻¹ u_a
 width_a = ‖R_a⁻ᵀ z‖₂
 LinUCB:      score_a = zᵀ theta_a + alpha · width_a
 LinTS:       score_a = zᵀ (theta_a + alpha · R_a⁻¹ eps_a),   eps_a ~ N(0, I)
-eps_greedy:  score_a = zᵀ theta_a
+epsilon_greedy:  score_a = zᵀ theta_a
 ```
 
 On a learned row with weight `w > 0` and logged `(arm, reward) = (a*, r)`:
@@ -6730,11 +6751,11 @@ weight_sum ← λ · weight_sum + w
 definiteness under decay without forming or inverting `A_a` explicitly, and
 computes both the LinUCB confidence width `‖R_a⁻ᵀ z‖₂` and the LinTS
 posterior draw `alpha · R_a⁻¹ eps_a` in `O(d²)` time per arm. Because
-`R_a = √l2 · I` sits on the sum scale, multiplying every row weight by a
-constant moves the fit against `l2`, as in `rls`.
+`R_a = √ridge · I` sits on the sum scale, multiplying every row weight by a
+constant moves the fit against `ridge`, as in `rls`.
 
 **Outputs.** Writes `arm` (an `Enum` of `arms`), `score`, one `score_<arm>`
-per arm in `arms` order, `p_arm` (under `policy="eps_greedy"` only),
+per arm in `arms` order, `p_arm` (under `policy="epsilon_greedy"` only),
 `weight_sum`, `settled_frac`, `withheld_reason`, and `coef` (flattened per
 arm in `arms` order, `[intercept] + features`, indexed by `(arm, term)` in
 `rp.spec.coef_index`).
