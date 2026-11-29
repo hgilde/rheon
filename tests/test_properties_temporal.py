@@ -740,8 +740,8 @@ def clock_specs(draw, model: str, step: int, cap: int):
         # its skipped slots predicted through; no half-life and no embargo,
         # both refused; the bound loose, so its start opens in a short stream.
         # The bound loose: this checks the plumbing, not the accuracy, which the oracle tests hold
-        # at the default se_bound.
-        kw |= dict(targets=["y"], features=["x0", "x1"], order=(1, 0, 0), se_bound=1e3)
+        # at the default max_se.
+        kw |= dict(targets=["y"], features=["x0", "x1"], order=(1, 0, 0), max_se=1e3)
         kw["spacing"] = steps(1, 1)
     else:
         assert model == "rls", model

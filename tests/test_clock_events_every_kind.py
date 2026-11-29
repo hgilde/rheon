@@ -197,8 +197,8 @@ def spec(kind: str, **kw: Any) -> dict:
         # Its start opened inside the stream, so a restart has a start to
         # fit again: the default bound is not reached in 400 rows.
         # The bound loose: this checks the plumbing, not the accuracy, which the oracle tests hold
-        # at the default se_bound.
-        a["se_bound"] = 1e3
+        # at the default max_se.
+        a["max_se"] = 1e3
     a.update(kw)
     a = {k: v for k, v in a.items() if v is not None}
     build = getattr(rp.spec, builder)

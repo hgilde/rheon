@@ -1271,8 +1271,8 @@ CASES: list[Case] = [
             "order": (1, 0, 1),
             "seasonal_order": (1, 0, 0, 4),
             # The bound loose: this checks the plumbing, not the accuracy, which the oracle tests
-            # hold at the default se_bound.
-            "se_bound": 1e3,
+            # hold at the default max_se.
+            "max_se": 1e3,
             "spacing": 0.5,
             "max_state_bytes": 1 << 20,
             "conformal_symmetric": False,
@@ -1292,8 +1292,8 @@ CASES: list[Case] = [
             "enforce_stationarity": False,
             "enforce_invertibility": False,
             # The bound loose: this checks the plumbing, not the accuracy, which the oracle tests
-            # hold at the default se_bound.
-            "se_bound": 1e3,
+            # hold at the default max_se.
+            "max_se": 1e3,
             "spacing": 2.0,
             # Drift resetting the fit, as the regressions' second sets do.
             "emit_drift": True,

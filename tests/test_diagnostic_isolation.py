@@ -130,8 +130,8 @@ KINDS: dict[str, Builder] = {
     "vector_ar": lambda **kw: rp.spec.vector_ar("m", lags=1, **kw),
     # The features as regressors of an AR(1). The bound loose: this checks
     # the plumbing, not the accuracy, which the oracle tests hold at the
-    # default se_bound.
-    "sarima": lambda **kw: rp.spec.sarima("m", order=(1, 0, 0), se_bound=1e3, **kw),
+    # default max_se.
+    "sarima": lambda **kw: rp.spec.sarima("m", order=(1, 0, 0), max_se=1e3, **kw),
 }
 
 ESSENTIAL_KINDS = ("ewridge", "sgd", "holt")

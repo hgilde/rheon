@@ -966,12 +966,12 @@ fn model_case(id: &str, n: usize) -> ModelCase {
             let season = if dim == "season" { n } else { 4 };
             let t = if dim == "targets" { n } else { 1 };
             // The bound loose: this checks the plumbing, not the accuracy, which the oracle tests
-            // hold at the default se_bound.
+            // hold at the default max_se.
             let model = if dim == "targets" {
-                json!({"type": "sarima", "order": [1, 0, 0], "se_bound": 1000.0})
+                json!({"type": "sarima", "order": [1, 0, 0], "max_se": 1000.0})
             } else {
                 json!({"type": "sarima", "order": [1, 0, 1],
-                    "seasonal_order": [1, 0, 1, season], "se_bound": 1000.0})
+                    "seasonal_order": [1, 0, 1, season], "max_se": 1000.0})
             };
             let mut s = fit(model, 0, t);
             let o = s.as_object_mut().expect("an object");

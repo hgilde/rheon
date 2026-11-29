@@ -113,8 +113,8 @@ EXTRA: dict[str, dict[str, Any]] = {
     # `sarima`'s start opens where every standard error is under its bound,
     # past this stream's rows at the default: a loose one opens it early.
     # The bound loose: this checks the plumbing, not the accuracy, which the oracle tests hold at
-    # the default se_bound.
-    "sarima": {"se_bound": 1e3},
+    # the default max_se.
+    "sarima": {"max_se": 1e3},
 }
 #: The kinds that write no row of their own: they report through the state
 #: (``marginal``'s table, ``rcov``'s closed blocks).

@@ -158,8 +158,8 @@ def kind(name: str, h: float | str, **common) -> dict:
             features=two,
             order=(1, 0, 0),
             # The bound loose: this checks the plumbing, not the accuracy, which the oracle tests
-            # hold at the default se_bound.
-            se_bound=1e3,
+            # hold at the default max_se.
+            max_se=1e3,
             spacing="1m" if isinstance(h, str) else 60.0,
         ),
         "kmeans": dict(features=two, n_clusters=2, warm_rows=50),

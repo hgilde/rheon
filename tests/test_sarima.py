@@ -31,9 +31,9 @@ SPECS = {
     "ima11": ((0, 1, 1), (0, 0, 0, 0), ([], [-0.4], [], [], 0)),
 }
 
-#: The bound the start's gate accepts by default, ``se_bound``: each ARMA
+#: The bound the start's gate accepts by default, ``max_se``: each ARMA
 #: coefficient's standard error at most 0.1, and ``sigma2``'s relative one.
-SE_BOUND = 0.1
+MAX_SE = 0.1
 
 
 def _sim(spec: str, n: int, seed: int) -> np.ndarray:
@@ -86,7 +86,7 @@ def _sarimax(spec: str, y: np.ndarray):
 def test_fifty_seeds_are_sarimax_fit_within_the_gates_bound(spec):
     """Over fifty seeds of 3,000 rows, the estimate after the last row is
     within the standard error the start's gate accepts of ``SARIMAX.fit``'s
-    on the same rows: each ARMA coefficient within ``se_bound`` (0.1) of
+    on the same rows: each ARMA coefficient within ``max_se`` (0.1) of
     statsmodels', and ``sigma2`` within 0.1 of it relative. Measured: at
     worst 0.0052 (``ar1_sma4``), 0.0071 (``arma11``) and 0.0022 (``ima11``)
     on the coefficients, 0.0042 relative on ``sigma2``, so the bound is the
@@ -103,8 +103,8 @@ def test_fifty_seeds_are_sarimax_fit_within_the_gates_bound(spec):
         gap = np.abs(ours[:-1] - theirs[:-1])
         rel = abs(ours[-1] / theirs[-1] - 1.0)
         what = f"seed {seed}: ours {ours.round(4)}, SARIMAX {theirs.round(4)}"
-        assert gap.max() <= SE_BOUND, what
-        assert rel <= SE_BOUND, what
+        assert gap.max() <= MAX_SE, what
+        assert rel <= MAX_SE, what
         assert (gap / se[:-1]).max() <= 1.0, what
 
 
@@ -142,7 +142,7 @@ def test_the_start_names_its_wait():
     """Until a target's start is accepted nothing is reported and the row
     says why: ``below_warm_rows`` while the differencing fills and the
     buffer is below the parameters, ``not_identified`` while a fit is
-    withheld at its gate. Tightening ``se_bound`` past the standard error
+    withheld at its gate. Tightening ``max_se`` past the standard error
     the rows give withholds the start to the end."""
     y = _sim("ar1_sma4", 1500, 3)
     out = _out(_spec("ar1_sma4"), y)
@@ -152,7 +152,7 @@ def test_the_start_names_its_wait():
     assert before[0] == "below_warm_rows"
     assert set(before) <= {"below_warm_rows", "not_identified"}
     assert out["withheld_reason"][opened:].is_null().all()
-    tight = _out(_spec("ar1_sma4", se_bound=0.02), y)
+    tight = _out(_spec("ar1_sma4", max_se=0.02), y)
     assert tight["pred_y"].is_null().all()
     assert tight["withheld_reason"][-1] == "not_identified"
 
@@ -180,7 +180,7 @@ def test_coef_is_named_as_statsmodels_names_the_parameters():
     ("kw", "words"),
     [
         ({"half_life": 50.0}, "half_life does not apply to sarima"),
-        ({"se_bound": 0.0}, "se_bound must be finite and above 0"),
+        ({"max_se": 0.0}, "max_se must be finite and above 0"),
         ({"seasonal_order": (1, 0, 0, 1)}, "a season s of at least 2 slots"),
         ({"spacing": -1.0}, "spacing must be finite and above 0"),
     ],

@@ -53,7 +53,7 @@
 //! region to converge to, so the bound is the reason it names); it
 //! converged (its Newton decrement at most `1e-6` at Kish's count of
 //! rows); and its information is conditioned (each standard error finite
-//! and at most the spec's `se_bound`, [`SE_BOUND`] by default, in units
+//! and at most the spec's `max_se`, [`MAX_SE`] by default, in units
 //! free of the target's: a polynomial's coefficient as it is, a
 //! regressor's coefficient times its regressor's standard deviation over
 //! the innovations', and `sigma2` relative to itself, `se / sigma2`). The
@@ -107,7 +107,7 @@ pub(crate) const SOUND_DECREMENT: f64 = 1e-6;
 pub(crate) const BOUND_MARGIN: f64 = 1e-3;
 
 /// The default largest standard error a start is accepted with (the
-/// spec's `se_bound`), in standardized units (a polynomial's coefficient
+/// spec's `max_se`), in standardized units (a polynomial's coefficient
 /// as it is, `sigma2`'s relative to itself). It decides how good a
 /// start the recursion steps from, and so where it ends: measured over
 /// five specs and eight seeds each, 10,000 rows, the worst coefficient's
@@ -126,7 +126,7 @@ pub(crate) const BOUND_MARGIN: f64 = 1e-3;
 /// (`1 - 0.4 B^24` against `1 - 0.5 B^24`), starts from fits the recursion
 /// does not recover from. Its wait is the price: 6,240 to 9,348 rows,
 /// whose buffer is 18 bytes a slot without regressors.
-pub(crate) const SE_BOUND: f64 = 0.1;
+pub(crate) const MAX_SE: f64 = 0.1;
 
 /// Kish's count must grow by this factor between two fits of the start,
 /// so a long wait costs a number of fits logarithmic in its length.
@@ -145,7 +145,7 @@ pub enum SarimaWait {
     NotConverged,
     /// The start's fit sits on a stationarity or invertibility bound.
     OnBound,
-    /// The start's fit has a standard error past `se_bound`.
+    /// The start's fit has a standard error past `max_se`.
     NotIdentified,
 }
 

@@ -66,8 +66,8 @@ MODELS = [
     ("vector_ar", {"lags": 1, "ridge": 1e-3}),
     ("hoeffding_tree_regressor", {"grace_period": 20.0, "delta": 1e-2}),
     # The bound loose: this checks the plumbing, not the accuracy, which the oracle tests hold at
-    # the default se_bound.
-    ("sarima", {"order": (1, 0, 0), "half_life": None, "se_bound": 1e3}),
+    # the default max_se.
+    ("sarima", {"order": (1, 0, 0), "half_life": None, "max_se": 1e3}),
 ]
 IDS = [m[0] for m in MODELS]
 

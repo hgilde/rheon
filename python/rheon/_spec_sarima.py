@@ -22,7 +22,7 @@ def sarima(
     features: list[str] | None = None,
     enforce_stationarity: bool = True,
     enforce_invertibility: bool = True,
-    se_bound: float = 0.1,
+    max_se: float = 0.1,
     spacing: float | Duration | None = None,
     **common: Unpack[CommonKwargs],
 ) -> dict[str, Any]:
@@ -62,7 +62,7 @@ def sarima(
     ``enforce_stationarity``, ``enforce_invertibility``
         Hold the autoregressive factors stationary and the moving-average
         ones invertible, through ``SARIMAX``'s transforms. Default on.
-    ``se_bound``
+    ``max_se``
         The largest standard error the start's fit is accepted with: each
         ARMA coefficient's as it is (they are unit-free), each feature's
         coefficient's times the feature's standard deviation over the
@@ -124,7 +124,7 @@ def sarima(
 
     As every builder does (:mod:`rheon.spec`); and ``ValueError`` naming the
     problem for an order past the lag ceiling, a seasonal order with ``s``
-    under 2, a ``spacing`` not finite and above 0, an ``se_bound`` not
+    under 2, a ``spacing`` not finite and above 0, an ``max_se`` not
     finite and above 0, and a state past ``max_state_bytes``.
 
     .. rubric:: The update
@@ -143,7 +143,7 @@ def sarima(
     concentrated, ``l = -W/2 ln(S/W)`` with ``S = Σ w e²`` and ``W = Σ w``,
     is maximized in ``SARIMAX``'s unconstrained coordinates ``x``. The fit
     is accepted only off every stationarity and invertibility bound,
-    converged, and with every standard error at most ``se_bound``;
+    converged, and with every standard error at most ``max_se``;
     otherwise the target keeps buffering and tries again once Kish's count
     has grown by half. Then the buffer is replayed at the fit and dropped,
     and each learned row of weight ``w`` steps by recursive prediction
@@ -209,7 +209,7 @@ def sarima(
         "order": list(order),
         "enforce_stationarity": enforce_stationarity,
         "enforce_invertibility": enforce_invertibility,
-        "se_bound": se_bound,
+        "max_se": max_se,
     }
     # Each absent when not given, as the Rust spec leaves it out, so a bank
     # reports the dict this made (`ModelBank.specs`).

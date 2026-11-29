@@ -3128,7 +3128,7 @@ buffered until Kish's count of them, `(Σw)²/Σw²`, passes the parameters
 plus `d + sD`; then the buffer's conditional likelihood, `σ²`
 concentrated, is maximized in `SARIMAX`'s unconstrained coordinates `x`.
 The fit is accepted only off every stationarity and invertibility bound,
-converged, and with every standard error at most `se_bound` (0.1): each
+converged, and with every standard error at most `max_se` (0.1): each
 ARMA coefficient's as it is, each feature's coefficient's times the
 feature's standard deviation over the innovations', `σ²`'s relative to
 `σ²`. The features' check is needed because two identical or

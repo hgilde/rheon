@@ -90,8 +90,8 @@ VARIANTS["sgd_huber"] = ("sgd", {"loss": "huber"})
 # stream's 400 rows (100 a group) the default 0.1 is not reached, so a loose
 # bound opens it and the steps after it run.
 # The bound loose: this checks the plumbing, not the accuracy, which the oracle tests hold at the
-# default se_bound.
-VARIANTS["sarima"] = ("sarima", {"se_bound": 1e3})
+# default max_se.
+VARIANTS["sarima"] = ("sarima", {"max_se": 1e3})
 # These streams hold no two clusters, which two components never separate, so
 # the mixture would never start: one component starts inside the first rows.
 VARIANTS["gmm"] = ("gmm", {"n_components": 1})

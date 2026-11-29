@@ -389,7 +389,7 @@ class TestOutputSchemaStability:
         ("hoeffding_tree_regressor", {"features": ["x0", "x1"], "half_life": None}),
         (
             "sarima",
-            {"features": ["x0", "x1"], "order": (1, 0, 0), "half_life": None, "se_bound": 1e3},
+            {"features": ["x0", "x1"], "order": (1, 0, 0), "half_life": None, "max_se": 1e3},
         ),
     ]
 

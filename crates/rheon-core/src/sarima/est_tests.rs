@@ -347,7 +347,7 @@ fn the_gate_opens_on_an_identified_start() {
     assert_eq!(m.bytes(), Sarima::state_bytes(m.cfg()));
 }
 
-/// `se_bound` on both sides, on the series the gate opens on above: at the
+/// `max_se` on both sides, on the series the gate opens on above: at the
 /// default the start is accepted; tightened to 0.02, past the standard
 /// error 1,500 rows can give (about `1 / sqrt(1500)`, 0.026, for `sigma2`'s
 /// relative one and more for the coefficients'), it is withheld and says
@@ -356,7 +356,7 @@ fn the_gate_opens_on_an_identified_start() {
 /// same series in other units (times 1,024, exact in binary) opens at the
 /// same row.
 #[test]
-fn se_bound_is_the_gate_on_both_sides() {
+fn max_se_is_the_gate_on_both_sides() {
     let order = [1, 0, 0];
     let seasonal = [0, 1, 1, 4];
     let truth = params(&[0.6], &[], &[], &[-0.5], 1.0);
@@ -366,7 +366,7 @@ fn se_bound_is_the_gate_on_both_sides() {
     let at = |bound: f64, scale: f64| {
         let c = SarimaCfg {
             estimate: Some(SarimaEstimate {
-                se_bound: bound,
+                max_se: bound,
                 ..SarimaEstimate::default()
             }),
             ..estimated(order, seasonal, 0)
@@ -376,7 +376,7 @@ fn se_bound_is_the_gate_on_both_sides() {
         let preds = run(&mut m, &some(&ys), &[], &w);
         (opened(&preds), m.wait(0), m.params(0))
     };
-    let (open, wait, fit) = at(SarimaEstimate::SE_BOUND, 1.0);
+    let (open, wait, fit) = at(SarimaEstimate::MAX_SE, 1.0);
     let open = open.expect("accepted at the default bound");
     assert_eq!(wait, None);
     assert!((fit.unwrap().ar[0] - 0.6).abs() < 0.12);
@@ -391,24 +391,24 @@ fn se_bound_is_the_gate_on_both_sides() {
     let (loose, wait, _) = at(0.3, 1.0);
     assert_eq!(wait, None);
     assert!(loose.unwrap() < open, "{loose:?} against {open}");
-    let (scaled, wait, fit) = at(SarimaEstimate::SE_BOUND, 1024.0);
+    let (scaled, wait, fit) = at(SarimaEstimate::MAX_SE, 1024.0);
     assert_eq!((scaled, wait), (Some(open), None));
     assert!((fit.unwrap().sigma2 / (1024.0 * 1024.0) - 1.0).abs() < 0.12);
 }
 
 /// A bound that is not finite and above 0 is refused, naming it.
 #[test]
-fn se_bound_must_be_finite_and_above_zero() {
+fn max_se_must_be_finite_and_above_zero() {
     for bad in [0.0, -0.1, f64::NAN, f64::INFINITY] {
         let c = SarimaCfg {
             estimate: Some(SarimaEstimate {
-                se_bound: bad,
+                max_se: bad,
                 ..SarimaEstimate::default()
             }),
             ..estimated([1, 0, 0], [0, 0, 0, 0], 0)
         };
         let e = Sarima::new(c).unwrap_err();
-        assert!(e.contains("se_bound must be finite and above 0"), "{e}");
+        assert!(e.contains("max_se must be finite and above 0"), "{e}");
     }
 }
 
@@ -564,7 +564,7 @@ fn a_fit_with_no_finite_likelihood_has_not_converged() {
     let shape = m.cfg().shape().unwrap();
     let buf = &m.est[0].buf;
     assert!(matches!(
-        est::fit(&shape, buf, est::SE_BOUND),
+        est::fit(&shape, buf, est::MAX_SE),
         Err(SarimaWait::NotConverged)
     ));
 }
@@ -765,7 +765,7 @@ fn the_state_reads_back_from_json_at_every_row() {
     let ys = simulate(order, seasonal, &truth, &x, n, 13);
     let c = SarimaCfg {
         estimate: Some(SarimaEstimate {
-            se_bound: 0.3,
+            max_se: 0.3,
             ..SarimaEstimate::default()
         }),
         ..estimated(order, seasonal, 1)

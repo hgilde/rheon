@@ -231,16 +231,16 @@ const SPECS: &[(&str, &str, &str, &[Clock])] = &[
     // it takes no slot. A slot is a row, or a quarter step of a clock, the
     // stream's own; the bound loose, so the start opens in the stream: this
     // checks the plumbing, not the accuracy, which the oracle tests hold at
-    // the default se_bound.
+    // the default max_se.
     (
         "sarima",
-        r#"{"type": "sarima", "order": [1, 0, 1], "seasonal_order": [1, 0, 0, 4], "se_bound": 1000.0}"#,
+        r#"{"type": "sarima", "order": [1, 0, 1], "seasonal_order": [1, 0, 0, 4], "max_se": 1000.0}"#,
         r#""targets": ["y"], "features": ["x0"]"#,
         &[Clock::Rows],
     ),
     (
         "sarima",
-        r#"{"type": "sarima", "order": [1, 0, 1], "seasonal_order": [1, 0, 0, 4], "spacing": @0.25, "se_bound": 1000.0}"#,
+        r#"{"type": "sarima", "order": [1, 0, 1], "seasonal_order": [1, 0, 0, 4], "spacing": @0.25, "max_se": 1000.0}"#,
         r#""targets": ["y"], "features": ["x0"]"#,
         CLOCKED,
     ),

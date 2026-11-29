@@ -1289,8 +1289,8 @@ fn sarima_golden() {
     let mut got = signature(&mut m, 0);
     let estimate = SarimaEstimate {
         // The bound loose: this checks the plumbing, not the accuracy, which the oracle tests hold
-        // at the default se_bound.
-        se_bound: 1e3,
+        // at the default max_se.
+        max_se: 1e3,
         ..SarimaEstimate::default()
     };
     let mut m = Sarima::new(cfg([1, 0, 0], [0, 0, 0, 0], vec![], Some(estimate))).unwrap();

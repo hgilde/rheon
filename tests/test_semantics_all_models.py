@@ -47,8 +47,8 @@ MODELS = [
     ("hoeffding_tree_regressor", {"half_life": None, "grace_period": 20.0, "delta": 1e-2}),
     # The features as exogenous regressors of an AR(1); no decay.
     # The bound loose: this checks the plumbing, not the accuracy, which the oracle tests hold at
-    # the default se_bound.
-    ("sarima", {"order": (1, 0, 0), "half_life": None, "se_bound": 1e3}),
+    # the default max_se.
+    ("sarima", {"order": (1, 0, 0), "half_life": None, "max_se": 1e3}),
 ]
 
 #: The regressions with no `coef`: `isotonic`'s fit is a curve, `krls`'s is in an RKHS,

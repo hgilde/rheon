@@ -727,7 +727,7 @@
     features = None
     enforce_stationarity = True
     enforce_invertibility = True
-    se_bound = 0.1
+    max_se = 0.1
     spacing = None
     common
   seqtest:
@@ -4305,7 +4305,7 @@
     rcov: bandwidth, block_rows, iv_stride, jitter, kernel, kind, max_bandwidth, noise_stride, preavg_rows, psd, theta
     realized: closed, lm_confidence, lm_window_rows, max_state_bytes, window_rows, window_size
     rls: coef_prior, constraints, delta
-    sarima: enforce_invertibility, enforce_stationarity, max_state_bytes, order, se_bound, seasonal_order, spacing
+    sarima: enforce_invertibility, enforce_stationarity, max_se, max_state_bytes, order, seasonal_order, spacing
     seqtest: a, a_suffix, b, b_suffix
     sgd: average, clip_gradient, coef_max, coef_min, coef_sum, eps, huber_delta, huber_refit_rows, huber_refit_span, huber_scale, huber_scale_half_life, invariant, l1, l2, learning_rate, loss, max_state_bytes, power, quantile, refit_budget, schedule, standardize, strict_binary
     spectral: closed, detrend, max_rows_between_snapshots, max_state_bytes, method, periods, scaling, snapshot_every, spacing, window_budget, window_size

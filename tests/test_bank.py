@@ -412,12 +412,12 @@ class TestPerTargetMinPeriods:
             # A regression with white-noise errors: `y1`'s slots are nine in
             # ten unobserved, which leave no lag to identify. No decay; the
             # bound loose: this checks the plumbing, not the accuracy, which
-            # the oracle tests hold at the default se_bound.
+            # the oracle tests hold at the default max_se.
             "sarima": lambda: rp.spec.sarima(
                 "m",
                 features=["x0"],
                 order=(0, 0, 0),
-                se_bound=1e3,
+                max_se=1e3,
                 **{k: v for k, v in common.items() if k != "half_life"},
             ),
         }[kind]()

@@ -521,7 +521,7 @@ and why:
   accepted counts where the model names why each withheld target waits
   (`Sarima::wait`), and at least a third of the rows must report every
   slot, so the ready path is still exercised.
-- **The bound is the spec's `se_bound`** (default 0.1, on
+- **The bound is the spec's `max_se`** (default 0.1, on
   `SarimaEstimate`; finite and above 0), by the coordinator's ruling: the
   ARMA coefficients' standard errors as they are (unit-free), `sigma2`'s
   relative, `se / sigma2`, so the gate does not depend on the target's

@@ -2222,7 +2222,7 @@ pub enum ModelKind {
         /// The largest standard error a start is accepted with; absent is
         /// 0.1.
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        se_bound: Option<f64>,
+        max_se: Option<f64>,
         /// Clock units a slot: a number of the clock column's units, or a
         /// duration on a temporal clock; absent is 1.
         #[serde(default, skip_serializing_if = "Option::is_none")]

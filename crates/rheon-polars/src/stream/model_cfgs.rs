@@ -434,7 +434,7 @@ pub fn sarima_cfg(spec: &Spec) -> Result<rheon_core::SarimaCfg, String> {
         seasonal_order,
         enforce_stationarity,
         enforce_invertibility,
-        se_bound,
+        max_se,
         spacing,
         max_state_bytes,
     } = &spec.model
@@ -444,7 +444,7 @@ pub fn sarima_cfg(spec: &Spec) -> Result<rheon_core::SarimaCfg, String> {
     let est = rheon_core::SarimaEstimate {
         enforce_stationarity: enforce_stationarity.unwrap_or(true),
         enforce_invertibility: enforce_invertibility.unwrap_or(true),
-        se_bound: se_bound.unwrap_or(rheon_core::SarimaEstimate::SE_BOUND),
+        max_se: max_se.unwrap_or(rheon_core::SarimaEstimate::MAX_SE),
     };
     let cfg = rheon_core::SarimaCfg {
         n_targets: spec.m(),

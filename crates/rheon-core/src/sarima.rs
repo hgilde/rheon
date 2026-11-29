@@ -80,7 +80,7 @@
 //! of the buffer, `(sum w)^2 / sum w^2`, not past the structural minimum
 //! (every parameter, `sigma2` among them, plus `d + sD`); or a fit that
 //! sits on a stationarity or invertibility bound, has not converged, or
-//! has a standard error past `se_bound`. `min_weight` is checked on top of
+//! has a standard error past `max_se`. `min_weight` is checked on top of
 //! that, against the target's own weight, as at given parameters. A break
 //! fits the start again from a new buffer. The prediction is the
 //! conditional recursion's, `ŵ_t = xw_t' beta - sum_i A_i z_{t-i} + sum_j
@@ -218,7 +218,7 @@ pub struct SarimaCfg {
 /// are held stationary and the moving-average ones invertible, through
 /// `SARIMAX`'s transforms (`enforce_stationarity`,
 /// `enforce_invertibility`, both on by default there and here), and the
-/// largest standard error a start is accepted with (`se_bound`).
+/// largest standard error a start is accepted with (`max_se`).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct SarimaEstimate {
     pub enforce_stationarity: bool,
@@ -236,34 +236,34 @@ pub struct SarimaEstimate {
     /// was 0.044 and `sigma2`'s relative one 0.083 at 365 rows, the
     /// regressors' standardized ones 3.7 there and 2.1 at 1,233, so the
     /// start was withheld; a pair correlated 0.5 was accepted at 366 rows.
-    /// Default [`SarimaEstimate::SE_BOUND`], 0.1; finite and above 0.
+    /// Default [`SarimaEstimate::MAX_SE`], 0.1; finite and above 0.
     /// Smaller waits longer for a better start. Written to a state only
     /// where it is not the default.
     #[serde(
-        default = "SarimaEstimate::default_se_bound",
-        skip_serializing_if = "SarimaEstimate::is_default_se_bound"
+        default = "SarimaEstimate::default_max_se",
+        skip_serializing_if = "SarimaEstimate::is_default_max_se"
     )]
-    pub se_bound: f64,
+    pub max_se: f64,
 }
 
 impl SarimaEstimate {
-    /// `se_bound`'s default. It decides how good a start the recursion
+    /// `max_se`'s default. It decides how good a start the recursion
     /// steps from, and so where it ends: measured over five specs and
     /// eight seeds each, 10,000 rows, at 0.1 every start's worst
     /// coefficient ends within 0.4 of its standard errors of `SARIMAX`'s
     /// batch fit of the same rows; at 0.15 and 0.2 a spec whose seasonal
     /// factors nearly cancel ends 4.5 and 8.2 off (the table is at
-    /// `est::SE_BOUND`'s measurement).
-    pub const SE_BOUND: f64 = est::SE_BOUND;
+    /// `est::MAX_SE`'s measurement).
+    pub const MAX_SE: f64 = est::MAX_SE;
 
-    fn default_se_bound() -> f64 {
-        Self::SE_BOUND
+    fn default_max_se() -> f64 {
+        Self::MAX_SE
     }
 
     // serde's `skip_serializing_if` takes a reference.
     #[allow(clippy::trivially_copy_pass_by_ref)]
-    fn is_default_se_bound(v: &f64) -> bool {
-        v.to_bits() == Self::SE_BOUND.to_bits()
+    fn is_default_max_se(v: &f64) -> bool {
+        v.to_bits() == Self::MAX_SE.to_bits()
     }
 }
 
@@ -272,7 +272,7 @@ impl Default for SarimaEstimate {
         Self {
             enforce_stationarity: true,
             enforce_invertibility: true,
-            se_bound: Self::SE_BOUND,
+            max_se: Self::MAX_SE,
         }
     }
 }
@@ -398,12 +398,12 @@ impl SarimaCfg {
             ));
         }
         if let Some(e) = self.estimate
-            && !(e.se_bound.is_finite() && e.se_bound > 0.0)
+            && !(e.max_se.is_finite() && e.max_se > 0.0)
         {
             no.refuse(format!(
-                "sarima: se_bound must be finite and above 0, but it is {}. Set it to the \
+                "sarima: max_se must be finite and above 0, but it is {}. Set it to the \
                  largest standard error a start is accepted with, 0.1 by default.",
-                e.se_bound
+                e.max_se
             ));
         }
         no.take(crate::model::check_min_weight("sarima", self.min_weight));
@@ -697,7 +697,7 @@ impl Sarima {
     }
 
     /// Whether some target's start was fitted and withheld: on a bound,
-    /// not converged, or a standard error past `se_bound`.
+    /// not converged, or a standard error past `max_se`.
     pub fn unidentified(&self) -> bool {
         (0..self.est.len()).any(|j| {
             matches!(
@@ -769,7 +769,7 @@ impl Sarima {
         let diff = self.cfg.diff();
         let depth = diff.depth();
         let floor = self.cfg.structural_minimum();
-        let bound = self.cfg.estimate.map_or(est::SE_BOUND, |e| e.se_bound);
+        let bound = self.cfg.estimate.map_or(est::MAX_SE, |e| e.max_se);
         let series = &mut self.series[j];
         if series.ys.len() < depth {
             series.push(y.unwrap_or(f64::NAN), y.is_some(), depth);
