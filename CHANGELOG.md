@@ -3373,6 +3373,23 @@ model that only the new build has is listed as an addition and passes.
 
 ### Performance
 
+- **`hmm` keeps its factor cache's slots between rows, and tests a
+  state's width first when it decides whether the states take up their
+  factors.** Each learned row emptied the cache by draining it, so the
+  next row's read sized it again before it could store a factor; it now
+  empties each slot in place. The take-up's test, run every row, asked
+  about the configuration's covariance prior and parameters before the
+  width, which alone rules out the factor form below 13 features. On
+  arm64 the standard case (two states, four features, `full`) runs 7,401
+  instructions a row where it ran 7,480, counted by the process's
+  retired-instruction counter around a block of 1,000 rows, and times 0.97
+  of the build before in both code layouts (ABBA, 30 rounds, two runs
+  each, load 3-5; an identical binary's median 1.00). Outputs and states
+  unchanged to the bit. x86-64 is not timed yet. The rest of what `hmm`
+  costs since v2.0.0 (6,223 instructions a row there) is the stabilized
+  prior and the guards for a history the decay all but forgot, each
+  entered below.
+
 - **A regression's all-row mean forms its history's share only where the
   row's own share is a half or more.** The share decides whether the mean
   steps from the row back, which it does only once the history keeps less
