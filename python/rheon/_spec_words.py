@@ -321,7 +321,7 @@ _SKIPPED_WHEN_ABSENT: dict[str, frozenset[str]] = {
             "max_rows_between_solves",
         }
     ),
-    "sarima": frozenset({"seasonal_order", "spacing", "max_state_bytes"}),
+    "sarima": frozenset({"seasonal_order", "spacing"}),
     "pca": frozenset({"n_components", "learning_rate", "max_state_bytes"}),
     "tdigest": frozenset({"compression", "max_state_bytes"}),
     "ddsketch": frozenset({"alpha", "window_rows", "window_size", "closed", "max_state_bytes"}),
@@ -414,7 +414,6 @@ _SKIPPED_WHEN_ABSENT: dict[str, frozenset[str]] = {
         {"quantile_refit_rows", "quantile_refit_span", "max_state_bytes", "refit_budget"}
     ),
     "ew_cov": frozenset({"gram_threads", "shrinkage", "shrinkage_target"}),
-    "ew_class": frozenset({"shrinkage", "shrinkage_target"}),
     "marginal": frozenset(
         {
             "lags",
@@ -479,7 +478,9 @@ _SKIPPED_WHEN_ABSENT: dict[str, frozenset[str]] = {
             "emit_inertia",
         }
     ),
-    "ew_class": frozenset({"priors", "reg_param", "var_smoothing"}),
+    "ew_class": frozenset(
+        {"priors", "reg_param", "var_smoothing", "shrinkage", "shrinkage_target"}
+    ),
     "hmm": frozenset(
         {
             "warm_span",

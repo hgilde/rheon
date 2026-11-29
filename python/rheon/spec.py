@@ -155,7 +155,8 @@ shows them at work.
          - ``ewridge``, ``seqtest``, ``rcov``, ``hmm``, ``corrchange``,
            ``audit``, ``hawkes``, ``garch``, ``dcc``, ``realized``, ``pca``,
            ``power_variation``, ``tdigest``, ``ddsketch``, ``ewm_moments``,
-           ``ar``, ``spectral``, ``sarima``, ``gmm``, ``isotonic``, ``krls``, ``vector_ar``, ``dependence``,
+           ``ar``, ``spectral``, ``sarima``, ``gmm``, ``isotonic``, ``krls``, ``vector_ar``,
+           ``dependence``,
            ``hoeffding_tree_classifier``, ``hoeffding_tree_regressor``,
            ``bandit``, ``half_space_trees``, ``random_cut_forest``
 ``emit_target_weight``

@@ -454,7 +454,7 @@ pub fn sarima_cfg(spec: &Spec) -> Result<rheon_core::SarimaCfg, String> {
         params: Vec::new(),
         spacing: spacing.as_ref().map_or(1.0, Span::value),
         min_weight: spec.min_periods_or_default(),
-        max_state_bytes: *max_state_bytes,
+        max_state_bytes: spec.model_max_state_bytes(*max_state_bytes),
         estimate: Some(est),
     };
     cfg.validate()?;
@@ -2256,7 +2256,9 @@ pub fn gmm_cfg(spec: &Spec, decay: Decay) -> Result<rheon_core::GmmCfg, String> 
     cfg.seed = g.seed.unwrap_or(cfg.seed);
     cfg.max_iter = g.max_iter.unwrap_or(cfg.max_iter);
     cfg.tol = g.tol.unwrap_or(cfg.tol);
-    cfg.max_state_bytes = g.max_state_bytes.unwrap_or(cfg.max_state_bytes);
+    cfg.max_state_bytes = spec
+        .model_max_state_bytes(g.max_state_bytes)
+        .unwrap_or(cfg.max_state_bytes);
     cfg.decay = decay;
     cfg.min_weight = spec.min_periods_or_default();
     Ok(cfg)

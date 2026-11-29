@@ -24,7 +24,6 @@ def sarima(
     enforce_invertibility: bool = True,
     se_bound: float = 0.1,
     spacing: float | Duration | None = None,
-    max_state_bytes: int | None = None,
     **common: Unpack[CommonKwargs],
 ) -> dict[str, Any]:
     """A seasonal ARIMA model with exogenous features, SARIMAX, for each
@@ -218,6 +217,4 @@ def sarima(
         model["seasonal_order"] = list(seasonal_order)
     if spacing is not None:
         model["spacing"] = spacing
-    if max_state_bytes is not None:
-        model["max_state_bytes"] = max_state_bytes
     return _common(name, model, targets=targets, features=features or [], **common)

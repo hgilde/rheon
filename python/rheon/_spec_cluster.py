@@ -404,7 +404,6 @@ def gmm(
     seed: int | None = None,
     max_iter: int | None = None,
     tol: float | None = None,
-    max_state_bytes: int | None = None,
     **common: Unpack[CommonKwargs],
 ) -> dict[str, Any]:
     """A Gaussian mixture over the feature columns, learned one row at a time.
@@ -640,7 +639,6 @@ def gmm(
         ("seed", seed),
         ("max_iter", max_iter),
         ("tol", tol),
-        ("max_state_bytes", max_state_bytes),
     ]:
         if value is not None:
             model[key] = value
