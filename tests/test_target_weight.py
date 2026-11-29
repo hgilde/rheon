@@ -67,7 +67,9 @@ def test_the_field_is_named_and_indexed_per_target_and_instance():
     spec = rp.spec.ewridge(
         "m", targets=["y", "z"], features=["x0"], half_life=[50.0, 200.0], emit_target_weight=True
     )
-    index = rp.spec.output_index(spec).filter(pl.col("kind") == "weight")
+    index = rp.spec.output_index(spec).filter(
+        (pl.col("kind") == "weight_sum") & pl.col("target").is_not_null()
+    )
     assert index["field"].to_list() == [
         "weight_sum_y@h50",
         "weight_sum_z@h50",

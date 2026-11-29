@@ -102,11 +102,11 @@ EXTRA: dict[str, dict[str, Any]] = {
     "hmm": {"warm_rows": 20},
     "kmeans": {"warm_rows": 20},
     "gmm": {"n_components": 1},
-    # `dcc` reports from its start, the registry's `start_rows=50` with the
+    # `dcc` reports from its start, the registry's `warm_rows=50` with the
     # parameters given (no margins), and at a half-life of 25 rows its
     # weight there is about 27, so a floor of 30 withholds rows past the
     # start, until the weight passes it.
-    "dcc": {"margins": "none", "margin_start_rows": None, "half_life": 25.0},
+    "dcc": {"margins": "none", "margin_warm_rows": None, "half_life": 25.0},
     # `half_space_trees`'s first tumbling window (250 by default) is longer
     # than the looser `min_weight` gates; a 2-row window lets every gate show.
     "half_space_trees": {"window_rows": 2},
@@ -256,7 +256,7 @@ def _weight_column(kind: str) -> str | None:
 
 
 #: Per kind and gate, keywords beyond ``EXTRA`` so that gate shows past the
-#: model's own warm-up: ``dcc``'s start (the registry's ``start_rows=50``)
+#: model's own warm-up: ``dcc``'s start (the registry's ``warm_rows=50``)
 #: is past half of a half-life of 25 rows, so its settling gate needs one of
 #: 100.
 GATE_EXTRA: dict[tuple[str, str], dict[str, Any]] = {

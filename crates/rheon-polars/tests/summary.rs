@@ -1138,7 +1138,7 @@ fn every_kind_refuses_or_loads_corruption(prefix_step: usize, flip_step: usize) 
         // Saved after its start, a t's shape beside the process.
         (
             "garch",
-            r#"{"type": "garch", "dist": "t", "start_rows": 50}"#,
+            r#"{"type": "garch", "dist": "t", "warm_rows": 50}"#,
             r#"["y"]"#,
             "[]",
             false,
@@ -1147,7 +1147,7 @@ fn every_kind_refuses_or_loads_corruption(prefix_step: usize, flip_step: usize) 
         // the targets, Q and its sensitivities.
         (
             "dcc",
-            r#"{"type": "dcc", "asymmetric": true, "margin_start_rows": 50, "start_rows": 50}"#,
+            r#"{"type": "dcc", "asymmetric": true, "margin_warm_rows": 50, "warm_rows": 50}"#,
             r#"["y", "x0"]"#,
             "[]",
             true,
@@ -1235,7 +1235,7 @@ fn every_kind_refuses_or_loads_corruption(prefix_step: usize, flip_step: usize) 
         ),
         (
             "bandit",
-            r#"{"type": "bandit", "arms": ["up", "down"], "policy": "linucb", "alpha": 1.0, "l2": 1.0, "seed": 7}"#,
+            r#"{"type": "bandit", "arms": ["up", "down"], "policy": "linucb", "alpha": 1.0, "ridge": 1.0, "seed": 7}"#,
             r#"["y", "lbl"]"#,
             r#"["x0", "x1"]"#,
             true,

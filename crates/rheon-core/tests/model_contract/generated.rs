@@ -1622,7 +1622,7 @@ mod generated {
                     },
                 };
                 if use_span {
-                    c.start_span = Some(50.0);
+                    c.warm_span = Some(50.0);
                 }
                 Garch::new(c).unwrap()
             }, &rows, split)?;
@@ -1637,8 +1637,8 @@ mod generated {
                     vol: GarchVol::Figarch,
                     dist: GarchDist::Normal,
                     truncation: Some(20),
-                    start_rows: 2000,
-                    start_span: Some(50.0),
+                    warm_rows: 2000,
+                    warm_span: Some(50.0),
                     max_state_bytes: Some(4096),
                     ..garch_cfg()
                 };
@@ -1665,8 +1665,8 @@ mod generated {
                 let mut c = GarchCfg {
                     vol,
                     truncation: (vol == GarchVol::Figarch).then_some(20),
-                    start_rows: if vol == GarchVol::Figarch { 2000 } else { 50 },
-                    start_span: (use_span || vol == GarchVol::Figarch).then_some(10.0),
+                    warm_rows: if vol == GarchVol::Figarch { 2000 } else { 50 },
+                    warm_span: (use_span || vol == GarchVol::Figarch).then_some(10.0),
                     max_state_bytes: Some(4096),
                     ..garch_cfg()
                 };
@@ -1690,17 +1690,17 @@ mod generated {
                     0 => dcc_cfg(),
                     1 => DccCfg {
                         params: None,
-                        start_span: Some(50.0),
+                        warm_span: Some(50.0),
                         ..dcc_cfg()
                     },
                     _ => DccCfg {
                         asymmetric: false,
                         params: Some(vec![0.05, 0.9]),
-                        start_span: Some(50.0),
+                        warm_span: Some(50.0),
                         margins: Some(GarchCfg {
                             n_targets: 2,
                             horizons: Vec::new(),
-                            start_span: Some(50.0),
+                            warm_span: Some(50.0),
                             max_state_bytes: Some(4096),
                             ..garch_cfg()
                         }),
@@ -1948,7 +1948,7 @@ mod generated {
 
         #[test]
         fn bandit(rows in stream(2, true), split in 0usize..60, policy in 0usize..3) {
-            let p = [BanditPolicy::Linucb, BanditPolicy::Lints, BanditPolicy::EpsGreedy][policy];
+            let p = [BanditPolicy::Linucb, BanditPolicy::Lints, BanditPolicy::EpsilonGreedy][policy];
             contract(|| Bandit::new(BanditCfg { policy: p, ..bandit_cfg() }).unwrap(), &rows, split)?;
         }
 
@@ -2018,7 +2018,7 @@ fn realized_cfg() -> RealizedCfg {
         window_clock: None,
         closed: WindowClosed::Right,
         lm_window_rows: Some(8),
-        lm_confidence: 0.99,
+        lm_alpha: 0.01,
         max_state_bytes: None,
     }
 }
@@ -2260,7 +2260,7 @@ fn power_variation_predict_is_the_step() {
 fn ddsketch_cfg() -> DdSketchModelCfg {
     DdSketchModelCfg {
         n_targets: 2,
-        alpha: 0.02,
+        relative_accuracy: 0.02,
         levels: vec![0.05, 0.25, 0.95],
         window_rows: None,
         window_clock: None,
@@ -2743,7 +2743,7 @@ fn bandit_cfg() -> BanditCfg {
         policy: BanditPolicy::Linucb,
         alpha: 1.0,
         epsilon: 0.1,
-        l2: 1.0,
+        ridge: 1.0,
         fit_intercept: true,
         decay: decay(),
         min_weight: 3.0,
@@ -3004,7 +3004,7 @@ fn bandit() {
     for (policy, want_out) in [
         (BanditPolicy::Linucb, 4),
         (BanditPolicy::Lints, 4),
-        (BanditPolicy::EpsGreedy, 5),
+        (BanditPolicy::EpsilonGreedy, 5),
     ] {
         let cfg = BanditCfg {
             policy,
@@ -3026,7 +3026,7 @@ fn bandit_predict_is_the_step() {
     for policy in [
         BanditPolicy::Linucb,
         BanditPolicy::Lints,
-        BanditPolicy::EpsGreedy,
+        BanditPolicy::EpsilonGreedy,
     ] {
         predict_is_the_step_without_the_step(
             move || {

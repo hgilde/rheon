@@ -461,7 +461,7 @@ fn bandit_recovers_from_bounded_extremes() {
         || Bandit::new(bandit_cfg()).unwrap(),
         Recovery::Twin(1e-9),
     );
-    for policy in [BanditPolicy::Lints, BanditPolicy::EpsGreedy] {
+    for policy in [BanditPolicy::Lints, BanditPolicy::EpsilonGreedy] {
         stays_finite_over(&rows, || {
             Bandit::new(BanditCfg {
                 policy,

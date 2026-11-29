@@ -553,7 +553,7 @@ fn glm_golden() {
         min_weight: 3.0,
         refit_rows: 15,
         refit_clock: None,
-        step_cap: f64::INFINITY,
+        max_step: f64::INFINITY,
         max_state_bytes: None,
         adaptive_refit: false,
     })
@@ -577,7 +577,7 @@ fn glm_cap_golden() {
         min_weight: 3.0,
         refit_rows: 0,
         refit_clock: None,
-        step_cap: 0.5,
+        max_step: 0.5,
         max_state_bytes: None,
         adaptive_refit: false,
     })
@@ -1021,7 +1021,7 @@ fn realized_golden() {
         window_clock: None,
         closed: WindowClosed::Right,
         lm_window_rows: Some(10),
-        lm_confidence: 0.99,
+        lm_alpha: 0.01,
         max_state_bytes: None,
     };
     let got = all(&mut Realized::new(cfg.clone()).unwrap());
@@ -1370,14 +1370,14 @@ fn garch_signature(vol: GarchVol, dist: GarchDist, targeting: bool) -> Vec<f64> 
         dist,
         truncation: fig.then_some(20),
         variance_targeting: targeting,
-        start_rows: if fig { 2000 } else { 50 },
-        start_span: None,
+        warm_rows: if fig { 2000 } else { 50 },
+        warm_span: None,
         horizons: if vol == GarchVol::Egarch {
             Vec::new()
         } else {
             vec![4]
         },
-        max_horizon_work: None,
+        max_forecast_work: None,
         min_weight: 0.0,
         max_state_bytes: Some(if fig { 40_000 } else { 1700 }),
         adaptive_start: false,
@@ -1435,7 +1435,7 @@ fn ddsketch_golden() {
     for (rows, clock) in [(None, None), (Some(40), None), (None, Some(80.0))] {
         let mut m = DdSketchModel::new(DdSketchModelCfg {
             n_targets: 1,
-            alpha: 0.01,
+            relative_accuracy: 0.01,
             levels: vec![0.05, 0.25, 0.95],
             window_rows: rows,
             window_clock: clock,
@@ -1814,7 +1814,7 @@ fn dependence_decayed_golden() {
 fn ddsketch_decayed_golden() {
     let mut m = DdSketchModel::new(DdSketchModelCfg {
         n_targets: 1,
-        alpha: 0.01,
+        relative_accuracy: 0.01,
         levels: vec![0.05, 0.25, 0.95],
         window_rows: None,
         window_clock: None,
@@ -1894,10 +1894,10 @@ fn garch_realistic(vol: GarchVol, dist: GarchDist, targeting: bool, ys: &[f64]) 
         dist,
         truncation: None,
         variance_targeting: targeting,
-        start_rows: 2000,
-        start_span: None,
+        warm_rows: 2000,
+        warm_span: None,
         horizons: vec![5, 1],
-        max_horizon_work: None,
+        max_forecast_work: None,
         min_weight: 0.0,
         max_state_bytes: None,
         adaptive_start: false,
@@ -2082,10 +2082,10 @@ fn dcc_signature(
             dist: GarchDist::Normal,
             truncation: None,
             variance_targeting: false,
-            start_rows: 300,
-            start_span: None,
+            warm_rows: 300,
+            warm_span: None,
             horizons: Vec::new(),
-            max_horizon_work: None,
+            max_forecast_work: None,
             min_weight: 0.0,
             max_state_bytes: None,
             n_inputs: 0,
@@ -2093,8 +2093,8 @@ fn dcc_signature(
         }),
         params,
         decay,
-        start_rows: 200,
-        start_span: None,
+        warm_rows: 200,
+        warm_span: None,
         min_weight: 0.0,
         max_state_bytes: None,
         adaptive_start: false,
@@ -3115,7 +3115,7 @@ fn bandit_signature(policy: BanditPolicy) -> Vec<f64> {
         policy,
         alpha: 1.0,
         epsilon: 0.2,
-        l2: 1.0,
+        ridge: 1.0,
         fit_intercept: true,
         decay: Decay::Halflife(20.0),
         min_weight: 2.0,
@@ -3158,7 +3158,7 @@ fn bandit_lints_golden() {
 fn bandit_eps_greedy_golden() {
     check(
         "bandit_eps_greedy",
-        &bandit_signature(BanditPolicy::EpsGreedy),
+        &bandit_signature(BanditPolicy::EpsilonGreedy),
         GOLDEN_BANDIT_EPS_GREEDY,
     );
 }
@@ -5691,7 +5691,7 @@ fn moments_and_variations_below_the_bound_did_not_move() {
         window_clock: None,
         closed: WindowClosed::Right,
         lm_window_rows: Some(30),
-        lm_confidence: 0.99,
+        lm_alpha: 0.01,
         max_state_bytes: None,
     };
     let realized_forms = [
@@ -5777,14 +5777,14 @@ fn moments_and_variations_below_the_bound_did_not_move() {
     }
     // Named-msgpack state digests for ewm_moments (first 3) and realized
     // (next 3) reflect renamed config fields (`emit_se`, `lm_window_rows`,
-    // `lm_confidence`); power_variation (last 3) is unchanged.
+    // `lm_alpha`); power_variation (last 3) is unchanged.
     let want: [u64; 9] = [
         0x0c4f_7464_eb0a_00e3,
         0x44d3_ac4b_e432_812e,
         0x2bcf_daf7_c7c3_a467,
-        0x39eb_6f6e_f795_284d,
-        0x8c6f_22d7_56da_07f1,
-        0xd4fc_abed_5db5_b2b6,
+        0xa193_0f58_a912_05fb,
+        0xc44b_117e_7ce7_857d,
+        0xb6ea_6ab8_b8eb_a208,
         0x6429_c0a1_3949_df3a,
         0xeffe_4f4a_b3e4_ecbc,
         0x4690_528a_0a6d_8c28,

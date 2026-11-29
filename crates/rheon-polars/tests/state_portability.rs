@@ -97,7 +97,7 @@ const SPECS: &[(&str, &str, &str)] = &[
     ),
     (
         "bandit",
-        r#"{"type": "bandit", "arms": ["a", "b"], "policy": "linucb", "alpha": 1.0, "l2": 1.0, "seed": 7}"#,
+        r#"{"type": "bandit", "arms": ["a", "b"], "policy": "linucb", "alpha": 1.0, "ridge": 1.0, "seed": 7}"#,
         r#""targets": ["y", "lab"], "features": ["x0", "x1"], "half_life": 50.0"#,
     ),
     (
@@ -142,12 +142,12 @@ const SPECS: &[(&str, &str, &str)] = &[
     ),
     (
         "garch",
-        r#"{"type": "garch", "vol": "gjr", "dist": "t", "start_rows": 50, "forecast_rows": [3, ["week", 5]]}"#,
+        r#"{"type": "garch", "vol": "gjr", "dist": "t", "warm_rows": 50, "forecast_rows": [3, ["week", 5]]}"#,
         r#""targets": ["yg", "x0"], "features": []"#,
     ),
     (
         "dcc",
-        r#"{"type": "dcc", "asymmetric": true, "margin_start_rows": 50, "start_rows": 50}"#,
+        r#"{"type": "dcc", "asymmetric": true, "margin_warm_rows": 50, "warm_rows": 50}"#,
         r#""targets": ["y", "x0"], "features": [], "half_life": 50.0"#,
     ),
     (

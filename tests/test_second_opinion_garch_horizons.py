@@ -101,7 +101,7 @@ def _series(vol: str, n: int, seed: int) -> np.ndarray:
 
 def _bank(vol: str, ys: np.ndarray, forecast_rows: list[int] = HORIZONS, **kw) -> pl.DataFrame:
     spec = rp.spec.garch(
-        "m", targets=["y"], vol=vol, start_rows=N0, forecast_rows=forecast_rows, coef_every=0, **kw
+        "m", targets=["y"], vol=vol, warm_rows=N0, forecast_rows=forecast_rows, coef_every=0, **kw
     )
     return rp.ModelBank([spec]).fit_predict(pl.DataFrame({"y": ys})).unnest("m")
 

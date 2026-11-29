@@ -617,21 +617,21 @@ def clock_specs(draw, model: str, step: int, cap: int):
         # Task 492: the start as a span of the clock, or of rows; no decay.
         kw |= dict(targets=["y"])
         if draw(st.booleans()):
-            kw["start_span"] = steps(1, 30)
+            kw["warm_span"] = steps(1, 30)
         else:
-            kw["start_rows"] = draw(st.integers(50, 60))
+            kw["warm_rows"] = draw(st.integers(50, 60))
     elif model == "dcc":
         # Task 493: each start a span of the clock, or of rows; a decay on
         # the clock.
         kw |= dict(targets=["y", "x0"], half_life=steps(1, 30))
         if draw(st.booleans()):
-            kw["start_span"] = steps(1, 30)
+            kw["warm_span"] = steps(1, 30)
         else:
-            kw["start_rows"] = draw(st.integers(50, 60))
+            kw["warm_rows"] = draw(st.integers(50, 60))
         if draw(st.booleans()):
-            kw["margin_start_span"] = steps(1, 30)
+            kw["margin_warm_span"] = steps(1, 30)
         else:
-            kw["margin_start_rows"] = draw(st.integers(50, 60))
+            kw["margin_warm_rows"] = draw(st.integers(50, 60))
     elif model == "ewm_moments":
         # Task 554: lags on the clock as durations, as-of within a drawn
         # tolerance, a row lag beside them, a window of the clock or of
@@ -1127,9 +1127,9 @@ class TestGarchOnATemporalClock:
         )
         elapsed_400 = int(instants[399] - instants[0])
         if data.draw(st.booleans(), label="a span") and elapsed_400 > 0:
-            kw = {**form, "start_span": format_duration(elapsed_400)}
+            kw = {**form, "warm_span": format_duration(elapsed_400)}
         else:
-            kw = {**form, "start_rows": 50}
+            kw = {**form, "warm_rows": 50}
         spec = rp.spec.garch("m", targets=["y"], clock="t", gap_cap=format_duration(8 * step), **kw)
         one = rp.ModelBank([spec]).fit_predict(df)["m"]
         bank = rp.ModelBank([spec])
@@ -1175,16 +1175,16 @@ class TestDccOnATemporalClock:
         kw: dict = {
             "margins": "none",
             "half_life": format_duration(30 * step),
-            "a": 0.04,
-            "b": 0.90,
+            "alpha": 0.04,
+            "beta": 0.90,
             "asymmetric": asym,
         }
         if asym:
-            kw["g"] = 0.03
+            kw["gamma"] = 0.03
         if data.draw(st.booleans(), label="a span"):
-            kw["start_span"] = format_duration(GARCH_START * step)
+            kw["warm_span"] = format_duration(GARCH_START * step)
         else:
-            kw["start_rows"] = 50
+            kw["warm_rows"] = 50
         spec = rp.spec.dcc(
             "m", targets=["y0", "y1"], clock="t", gap_cap=format_duration(8 * step), **kw
         )

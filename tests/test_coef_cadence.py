@@ -171,8 +171,8 @@ def kind(name: str, h: float | str, **common) -> dict:
         "deco": dict(features=two),
         "bandit": dict(features=two, arm="c", arms=["a", "b"], reward="y"),
         # No half-life: the recursion is per observation.
-        "garch": dict(targets=["y"], start_rows=50),
-        "dcc": dict(targets=["y", "x1"], margin_start_rows=50, start_rows=50),
+        "garch": dict(targets=["y"], warm_rows=50),
+        "dcc": dict(targets=["y", "x1"], margin_warm_rows=50, warm_rows=50),
     }[name]
     # No half-life: `garch`'s recursion is per observation, and `sarima`
     # weighs every row it has learned alike.

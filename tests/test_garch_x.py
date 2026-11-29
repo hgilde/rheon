@@ -91,7 +91,7 @@ def _frame(vol: str, n: int, seed: int) -> pl.DataFrame:
 
 def _spec(vol: str, **kw) -> dict:
     return rp.spec.garch(
-        "m", targets=["y"], features=["x1", "x2"], vol=vol, **{"start_rows": 500, **kw}
+        "m", targets=["y"], features=["x1", "x2"], vol=vol, **{"warm_rows": 500, **kw}
     )
 
 
@@ -262,7 +262,7 @@ def test_coef_names_each_input():
 @pytest.mark.parametrize(
     ("kw", "says"),
     [
-        ({"vol": "figarch", "truncation": 30, "start_rows": 2000}, "figarch"),
+        ({"vol": "figarch", "truncation": 30, "warm_rows": 2000}, "figarch"),
         ({"variance_targeting": True}, "variance_targeting"),
     ],
 )

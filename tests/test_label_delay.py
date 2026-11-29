@@ -1140,9 +1140,9 @@ def kind_spec(kind: str, **kw) -> dict:
         # one component starts inside the stream's first rows.
         a["n_components"] = 1
     if builder == "realized":
-        # A confidence low enough that some rows of these frames, which hold
+        # A significance high enough that some rows of these frames, which hold
         # no jump, are flagged: the flag reads the row's own return.
-        a["lm_confidence"] = 0.01
+        a["lm_alpha"] = 0.99
     a.update(kw)
     return getattr(rp.spec, builder)("m", **{k: v for k, v in a.items() if v is not None})
 

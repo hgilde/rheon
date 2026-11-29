@@ -273,7 +273,11 @@ fn a_model_with_no_weight_per_target_writes_weight_sum() {
                 "emit_target_weight": true{more}}}"#
         ))
         .unwrap_or_else(|e| panic!("{model}: {e}"));
-        let names: Vec<String> = s.targets.iter().map(|t| format!("weight_sum_{t}")).collect();
+        let names: Vec<String> = s
+            .targets
+            .iter()
+            .map(|t| format!("weight_sum_{t}"))
+            .collect();
         let mut bank = Bank::new(vec![s]).unwrap_or_else(|e| panic!("{model}: {e}"));
         let fs = fields(&feed(&mut bank, &df, 37), "m");
         let sum = bits(field(&fs, "weight_sum"));
@@ -446,13 +450,13 @@ fn a_model_with_no_target_refuses_the_switch_by_name() {
             "{model}: {e}"
         );
     }
-    // A target called `sum` would write a second `weight_sum`: refused as a
-    // duplicate field, as any clash of names is.
+    // A target called `sum` writes `weight_sum_sum` beside `weight_sum`: the
+    // target's weight carries the shared field's name, so no target's field
+    // can be the shared one.
     let s: Spec = serde_json::from_str(
         r#"{"name": "m", "model": {"type": "rls"}, "targets": ["y", "sum"],
             "features": ["x0"], "half_life": 20.0, "emit_target_weight": true}"#,
     )
     .unwrap();
-    let e = Bank::new(vec![s]).err().expect("a duplicate field");
-    assert!(e.contains("weight_sum"), "{e}");
+    Bank::new(vec![s]).expect("a target called sum builds");
 }

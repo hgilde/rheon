@@ -659,11 +659,11 @@ fn without_matched(v: &rmpv::Value) -> rmpv::Value {
 
 /// The `garch` cases of schema 71 saved within a start that had cleared its
 /// buffer: the start's rule of that schema tried at one, two and four times
-/// `start_rows` and then let every row go and buffered afresh, which no
+/// `warm_rows` and then let every row go and buffered afresh, which no
 /// count of tries ends now (Fable's W13 review, A2, for `garch`: a try that
 /// does not start keeps its rows). The rows let go are not in the state,
 /// so no build reaches the current fixture's state from it. It loads as it
-/// was, its buffer a first one (its next try at `start_rows`, at once where
+/// was, its buffer a first one (its next try at `warm_rows`, at once where
 /// it holds them), and goes on under the current rule: held to saving bytes
 /// that load back to the same, to its frozen continuation's `weight_sum` to
 /// the bit, and to a null wherever that continuation has one, since the
@@ -2106,7 +2106,7 @@ fn every_layout_a_schema_moved_is_written_by_a_fixture() {
         ),
         (
             "garch_figarch_realistic",
-            &["model", "Garch", "cfg", "max_horizon_work"],
+            &["model", "Garch", "cfg", "max_forecast_work"],
         ),
         ("garch_realistic", &["model", "Garch", "series", "0", "h"]),
         (

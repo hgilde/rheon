@@ -202,7 +202,7 @@ def test_the_recursion_is_the_familys_irls_step_row_by_row(family):
         family=family,
         half_life=float("inf"),
         refit_rows=0,
-        step_cap=float("inf"),
+        max_step=float("inf"),
         coef_every=0,
         **({"var_power": P} if family == "tweedie" else {}),
     )
@@ -638,7 +638,7 @@ def test_below_the_guard_the_tweedie_recursion_is_statsmodels_irls_step(power):
         assert lh["above"] == 0, (seed, lh["above"])
         want = lh["path"]
         assert np.abs(want).max() < 10.0
-        got = rheon_path("tweedie", power, X, y, refit_rows=0, step_cap=float("inf"))
+        got = rheon_path("tweedie", power, X, y, refit_rows=0, max_step=float("inf"))
         gap = np.max(np.abs(got - want) / (1.0 + np.abs(want)))
         assert gap <= 64 * n * lh["kappa"] * U, (seed, gap, lh["kappa"])
 
@@ -668,7 +668,7 @@ def test_above_the_guard_the_tweedie_recursion_lands_on_the_rows_root(power):
         assert lh["fired"] >= 1, seed
         want = lh["path"]
         assert np.abs(want).max() < 10.0
-        got = rheon_path("tweedie", power, X, y, refit_rows=0, step_cap=float("inf"))
+        got = rheon_path("tweedie", power, X, y, refit_rows=0, max_step=float("inf"))
         gap = np.max(np.abs(got - want) / (1.0 + np.abs(want)))
         bound = 64 * n * lh["kappa"] * U + lh["kappa"] * lh["slack"]
         assert gap <= bound, (seed, gap, bound, lh["kappa"])
@@ -719,7 +719,7 @@ def share_seed(family: str, power: float, seed: int) -> tuple[bool, bool, float]
     X, y = log_design(family, power, 300, seed)
     lh = longhand(log_family(family, power), X, y, guard=False)
     off = bool(not np.all(np.abs(lh["path"]) < 10.0))
-    got = rheon_path(family, power, X, y, refit_rows=0, step_cap=float("inf"))
+    got = rheon_path(family, power, X, y, refit_rows=0, max_step=float("inf"))
     on = bool(not np.all(np.abs(got) < 10.0))
     want, se = sm_fit(family, power, X, y)
     return off, on, float(np.max(np.abs(got[-1] - want) / se))
@@ -760,7 +760,7 @@ SHARE_SE = {
 ledger.guard(
     "log_link_guard",
     lambda: [
-        rheon_path(f, p, *log_design(f, p, 300, s), refit_rows=0, step_cap=float("inf"))[-1]
+        rheon_path(f, p, *log_design(f, p, 300, s), refit_rows=0, max_step=float("inf"))[-1]
         for f, p in SHARE_FAMILIES
         for s in (0, 1)
     ],

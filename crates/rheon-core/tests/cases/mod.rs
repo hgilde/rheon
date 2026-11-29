@@ -955,7 +955,7 @@ fn glm_cfg(refit_rows: u32) -> GlmCfg {
         min_weight: 3.0,
         refit_rows,
         refit_clock: None,
-        step_cap: f64::INFINITY,
+        max_step: f64::INFINITY,
         max_state_bytes: None,
         adaptive_refit: false,
     }
@@ -2610,7 +2610,7 @@ pub fn all() -> Vec<Case> {
                 family: GlmFamily::Tweedie,
                 refit_rows: 0,
                 refit_clock: None,
-                step_cap: 1.0,
+                max_step: 1.0,
                 ..glm_cfg(0)
             })
             .unwrap(),
@@ -4125,7 +4125,7 @@ pub fn all() -> Vec<Case> {
             Garch::new(GarchCfg {
                 n_inputs: 0,
                 truncation: Some(20),
-                start_rows: 2000,
+                warm_rows: 2000,
                 // too small a cap to double its start: the fixture stays short
                 max_state_bytes: Some(90_000),
                 ..garch_cfg(GarchVol::Figarch, GarchDist::Normal)
@@ -4427,7 +4427,7 @@ pub fn all() -> Vec<Case> {
                 n_inputs: 0,
                 truncation: Some(20),
                 // a cap of its own on the forecasts' work: 22 a step to 10
-                max_horizon_work: Some(220),
+                max_forecast_work: Some(220),
                 ..realistic(GarchVol::Figarch, GarchDist::Normal)
             })
             .unwrap(),
@@ -4463,7 +4463,7 @@ pub fn all() -> Vec<Case> {
             Garch,
             Garch::new(GarchCfg {
                 n_inputs: 0,
-                start_span: Some(80.0),
+                warm_span: Some(80.0),
                 ..garch_cfg(GarchVol::Garch, GarchDist::T)
             })
             .unwrap(),
@@ -4492,7 +4492,7 @@ pub fn all() -> Vec<Case> {
             Dcc,
             Dcc::new(DccCfg {
                 decay: Decay::Halflife(4000.0),
-                start_rows: 400,
+                warm_rows: 400,
                 ..dcc_cfg(3, true, None)
             })
             .unwrap(),
@@ -4548,10 +4548,10 @@ pub fn all() -> Vec<Case> {
             Dcc::new(DccCfg {
                 margins: Some(GarchCfg {
                     horizons: Vec::new(),
-                    start_rows: 400,
+                    warm_rows: 400,
                     ..garch_cfg(GarchVol::Garch, GarchDist::Normal)
                 }),
-                start_rows: 2000,
+                warm_rows: 2000,
                 ..dcc_cfg(2, false, None)
             })
             .unwrap(),
@@ -4570,7 +4570,7 @@ pub fn all() -> Vec<Case> {
             "Dcc",
             Dcc,
             Dcc::new(DccCfg {
-                start_span: Some(80.0),
+                warm_span: Some(80.0),
                 ..dcc_cfg(2, true, None)
             })
             .unwrap(),
@@ -5300,7 +5300,7 @@ pub fn all() -> Vec<Case> {
             "bandit_eps_greedy",
             "Bandit",
             Bandit,
-            Bandit::new(bandit_cfg(BanditPolicy::EpsGreedy)).unwrap(),
+            Bandit::new(bandit_cfg(BanditPolicy::EpsilonGreedy)).unwrap(),
             K,
             Targets::Bandit(3),
             40
@@ -5538,7 +5538,7 @@ fn bandit_cfg(policy: BanditPolicy) -> BanditCfg {
         policy,
         alpha: 1.0,
         epsilon: 0.15,
-        l2: 1.0,
+        ridge: 1.0,
         fit_intercept: true,
         decay: decay(),
         min_weight: 2.0,
@@ -5660,8 +5660,8 @@ fn dcc_cfg(k: usize, asymmetric: bool, params: Option<Vec<f64>>) -> DccCfg {
         margins: None,
         params,
         decay: Decay::Halflife(f64::INFINITY),
-        start_rows: 50,
-        start_span: None,
+        warm_rows: 50,
+        warm_span: None,
         min_weight: 0.0,
         max_state_bytes: None,
         adaptive_start: false,
@@ -5712,7 +5712,7 @@ fn krls_cfg() -> KrlsCfg {
 fn ddsketch_cfg(window_rows: Option<usize>, window_clock: Option<f64>) -> DdSketchModelCfg {
     DdSketchModelCfg {
         n_targets: 2,
-        alpha: 0.02,
+        relative_accuracy: 0.02,
         levels: vec![0.1, 0.4, 0.9],
         window_rows,
         window_clock,
@@ -5857,8 +5857,8 @@ fn garch_cfg(vol: GarchVol, dist: GarchDist) -> GarchCfg {
         dist,
         truncation: None,
         variance_targeting: false,
-        start_rows: 50,
-        start_span: None,
+        warm_rows: 50,
+        warm_span: None,
         // EGARCH's states of schema 71 have no horizon; the others one,
         // at 3 rows (task 559 read them as these horizons)
         horizons: if vol == GarchVol::Egarch {
@@ -5866,7 +5866,7 @@ fn garch_cfg(vol: GarchVol, dist: GarchDist) -> GarchCfg {
         } else {
             vec![3]
         },
-        max_horizon_work: None,
+        max_forecast_work: None,
         min_weight: 0.0,
         max_state_bytes: None,
         adaptive_start: false,
@@ -5878,7 +5878,7 @@ fn garch_cfg(vol: GarchVol, dist: GarchDist) -> GarchCfg {
 fn realistic(vol: GarchVol, dist: GarchDist) -> GarchCfg {
     GarchCfg {
         n_inputs: 0,
-        start_rows: 2000,
+        warm_rows: 2000,
         horizons: vec![10, 1, 3],
         ..garch_cfg(vol, dist)
     }
@@ -5930,7 +5930,7 @@ fn realized_cfg() -> RealizedCfg {
         window_clock: None,
         closed: WindowClosed::Right,
         lm_window_rows: Some(10),
-        lm_confidence: 0.95,
+        lm_alpha: 0.05,
         max_state_bytes: None,
     }
 }

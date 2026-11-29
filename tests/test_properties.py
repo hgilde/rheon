@@ -1805,7 +1805,7 @@ class TestGarchOnReturns:
                 ),
                 label="form",
             )
-            spec = rp.spec.garch("m", targets=["y"], start_rows=50, weight="w", **form)
+            spec = rp.spec.garch("m", targets=["y"], warm_rows=50, weight="w", **form)
             one = rp.ModelBank([spec]).fit_predict(df)
             bank = rp.ModelBank([spec])
             many = pl.concat([bank.fit_predict(df.slice(i, chunk)) for i in range(0, n, chunk)])
