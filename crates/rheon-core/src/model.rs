@@ -124,6 +124,7 @@ pub enum ModelState {
     HalfSpaceTrees(Box<crate::HalfSpaceTrees>),
     RandomCutForest(Box<crate::RandomCutForest>),
     Sarima(Box<crate::Sarima>),
+    Gmm(Box<crate::Gmm>),
 }
 
 #[derive(Debug, Error)]
@@ -265,6 +266,7 @@ impl ModelState {
             ModelState::HalfSpaceTrees(_) => "half_space_trees",
             ModelState::RandomCutForest(_) => "random_cut_forest",
             ModelState::Sarima(_) => "sarima",
+            ModelState::Gmm(_) => "gmm",
         }
     }
 }

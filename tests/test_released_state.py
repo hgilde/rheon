@@ -114,6 +114,7 @@ INTRODUCED = {
     "half_space_trees": "2.1.0",
     "random_cut_forest": "2.1.0",
     "sarima": "2.1.0",
+    "gmm": "2.1.0",
 }
 
 #: The workload's specs that need a parameter newer than a release, by the

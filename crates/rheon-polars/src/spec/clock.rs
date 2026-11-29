@@ -813,7 +813,7 @@ impl ModelKind {
     }
 
     /// True for the models that learn from no target column: `ew_cov`,
-    /// `kmeans`, `micro`, `deco`, `rcov`, `hmm`, `corrchange`, `bocpd`,
+    /// `kmeans`, `gmm`, `micro`, `deco`, `rcov`, `hmm`, `corrchange`, `bocpd`,
     /// `audit` and `ewm_moments`,
     /// the list `_spec.py`'s `UNSUPERVISED` keeps too. Their `targets` mirror
     /// `features[0]` for plumbing, so a target that is also a feature is not
@@ -824,6 +824,7 @@ impl ModelKind {
             self,
             ModelKind::EwCov { .. }
                 | ModelKind::KMeans { .. }
+                | ModelKind::Gmm(_)
                 | ModelKind::Micro { .. }
                 | ModelKind::Deco { .. }
                 | ModelKind::Rcov { .. }

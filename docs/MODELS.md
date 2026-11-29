@@ -73,6 +73,7 @@ to start with for which question.
 | [`ddsketch`](https://rheon-dev.github.io/rheon/spec.html#rheon.spec.ddsketch) · [entry](#ddsketch--how-large-are-this-columns-quantiles-and-tails) | accumulate | quantiles and tail means of each column within a relative accuracy `alpha` of the value, from a DDSketch over every row or over a window of rows or of the clock |
 | **[Clustering and classification](#clustering-and-classification)** | | put labels on rows |
 | [`kmeans`](https://rheon-dev.github.io/rheon/spec.html#rheon.spec.kmeans) · [entry](#kmeans--exponentially-weighted-k-means) | step | exponentially weighted k-means: cluster labels assigned before the row is learned from, with a split–merge move that finds a cluster born after seeding |
+| [`gmm`](https://rheon-dev.github.io/rheon/spec.html#rheon.spec.gmm) · [entry](#gmm--a-gaussian-mixture-by-online-em) | step | a Gaussian mixture by online EM: each row's responsibilities, log-density and most responsible component read before the row is learned, started from batch EM once its rows identify and separate the components |
 | [`micro`](https://rheon-dev.github.io/rheon/spec.html#rheon.spec.micro) · [entry](#micro--density-based-clustering-any-shape) | step | density-based clustering: DenStream micro-clusters linked into clusters of any shape and number, flagging the rows that belong to none |
 | [`ew_class`](https://rheon-dev.github.io/rheon/spec.html#rheon.spec.ew_class) · [entry](#ew_class--gaussian-classification-on-ew_cov-moments) | accumulate | Gaussian classification, QDA, LDA or naive Bayes, with one set of running moments per class: a label column in, class probabilities out |
 | [`hoeffding_tree_classifier`](https://rheon-dev.github.io/rheon/spec.html#rheon.spec.hoeffding_tree_classifier) · [entry](#hoeffding_tree_classifier--incremental-classification-tree) | step | an incremental decision tree for classification, splitting by information gain, Gini or Hellinger on Gaussian observers under a Hoeffding bound and a per-group byte cap |
@@ -306,7 +307,7 @@ library's learn mask: the row is scored and teaches nothing. The default depends
 | the feature count plus one (1 for `holt`) | `ew_cov`, `ew_class`, `kmeans`, `micro`, `holt` |
 | 3 | `marginal`, `deco` |
 | 1 | `bocpd` |
-| 0, each having a gate of its own or nothing to gate | `ewridge`, `ewm_moments`, `seqtest`, `rcov`, `hmm`, `corrchange`, `audit`, `hawkes`, `garch`, `dcc`, `realized`, `pca`, `power_variation`, `tdigest`, `ddsketch`, `ar`, `spectral`, `sarima`, `isotonic`, `krls`, `vector_ar`, `dependence`, `hoeffding_tree_classifier`, `hoeffding_tree_regressor`, `bandit`, `half_space_trees`, `random_cut_forest` |
+| 0, each having a gate of its own or nothing to gate | `ewridge`, `ewm_moments`, `seqtest`, `rcov`, `hmm`, `corrchange`, `audit`, `hawkes`, `garch`, `dcc`, `realized`, `pca`, `power_variation`, `tdigest`, `ddsketch`, `ar`, `spectral`, `sarima`, `gmm`, `isotonic`, `krls`, `vector_ar`, `dependence`, `hoeffding_tree_classifier`, `hoeffding_tree_regressor`, `bandit`, `half_space_trees`, `random_cut_forest` |
 
 When `ewridge` has active slope bounds or a fixed slope sum (`coef_min`,
 `coef_max`, `coef_sum`), it has no linear least-squares noise gate, so its
@@ -342,7 +343,7 @@ readiness fields:
 | field | on | what it holds |
 |---|---|---|
 | `settled_frac` | every model but `marginal`, `rcov` and `audit` | how far the model has come toward its steady state under decay |
-| `withheld_reason` | every model but `marginal`, `rcov` and `audit` | why `pred_y` is null, or null when it is not: `below_min_settled_frac`, `below_min_weight`, `above_max_error_inflation`, `below_warm_rows` (the rows `kmeans`, `hmm` and `bocpd` hold to seed themselves from, the rows `garch` buffers for a target's start, the rows a `holt` heuristic start holds, the rows before `kalman` has sized any of a target's coefficients, standardized with no intercept, and the rows before `deco`'s standardizer holds more than five effective rows, while it has no level), `ill_conditioned` (an `ewridge` fit whose normal equations are too nearly singular to keep a digit), `unstable_rate` (an `sgd` target whose learning rate is past its stability bound, so the fit diverges), `not_identified` (a `garch` start whose rows do not tell its variance process from a constant variance, an `isotonic` fit read at a feature beyond the rows before it, or a `krls` fit before its first learned row or after a clock window empties), `scale_ratio_moved` (a `corrchange` flag withheld on a span whose two columns' scale ratio moved), `not_separated` (a `pca` component the data does not yet tell apart from a neighbor), `level_beyond_sample` (a `tdigest` or `ddsketch` level past what the rows before it identify) `input_negative` (a `garch` row under GARCH or GJR whose input is below 0) or `target_not_positive` (a multiplicative `holt` season's row predicted and not learned, its target or its update 0 or below: the one reason beside a prediction, and in that form's `enum` alone), in that order of precedence |
+| `withheld_reason` | every model but `marginal`, `rcov` and `audit` | why `pred_y` is null, or null when it is not: `below_min_settled_frac`, `below_min_weight`, `above_max_error_inflation`, `below_warm_rows` (the rows `kmeans`, `hmm` and `bocpd` hold to seed themselves from, the rows `garch` buffers for a target's start, the rows a `holt` heuristic start holds, the rows before `kalman` has sized any of a target's coefficients, standardized with no intercept, and the rows before `deco`'s standardizer holds more than five effective rows, while it has no level), `ill_conditioned` (an `ewridge` fit whose normal equations are too nearly singular to keep a digit), `unstable_rate` (an `sgd` target whose learning rate is past its stability bound, so the fit diverges), `not_identified` (a `garch` start whose rows do not tell its variance process from a constant variance, an `isotonic` fit read at a feature beyond the rows before it, or a `krls` fit before its first learned row or after a clock window empties), `scale_ratio_moved` (a `corrchange` flag withheld on a span whose two columns' scale ratio moved), `not_separated` (a `pca` component the data does not yet tell apart from a neighbor, or a `gmm` start whose components do not beat one fewer by `delta_bic`), `level_beyond_sample` (a `tdigest` or `ddsketch` level past what the rows before it identify, `input_negative` (a `garch` row under GARCH or GJR whose input is below 0, `target_not_positive` (a multiplicative `holt` season's row predicted and not learned, its target or its update 0 or below: the one reason beside a prediction, and in that form's `enum` alone), `not_converged` (a `gmm` start whose fit still moves between tries) or `above_max_state_bytes` (a `gmm` buffer at its bound with no start), in that order of precedence; the last two are in a `gmm` spec's `Enum` alone |
 | `error_inflation_y` | `ewridge`, `rls`, `kalman`, under `emit_error_inflation` | the row's own estimation variance over the noise: high on a row leaning on a direction the data never showed, at one triangular solve a row |
 | `support_coef` | `ewridge`, `huber`, `quantile`, beside `coef` | each coefficient's data share, `1 - ridge * (S^-1)_jj` on the system the solve inverts. A duplicated pair of features reads 0.5 each |
 | `se_coef` | `ewridge`, `rls`, `kalman`, under `emit_se_coef`, beside `coef` | each coefficient's standard error in its own units: `sigma` times the fit's own covariance, `kalman`'s posterior exactly. A report, not a gate; it errs large in warm-up and under a ridge |
@@ -5399,6 +5400,74 @@ same weighted rows, and `init="k-means++"` to scikit-learn's
 `kmeans_plusplus` in distribution. On hundreds of thousands of rows, the
 labels are held to the clusters that generated them and to scikit-learn's
 `KMeans` on the same rows.
+
+### `gmm` — a Gaussian mixture by online EM
+
+*API:* [`rheon.spec.gmm`](https://rheon-dev.github.io/rheon/spec.html#rheon.spec.gmm) — *Rust:* [`cluster/gmm.rs`](../crates/rheon-core/src/cluster/gmm.rs) — *Outputs:* [fields](OUTPUTS.md#gmm)
+
+A Gaussian mixture over the feature columns, learned one row at a time.
+
+Use `gmm` when each row comes from one of a fixed number of Gaussian
+clusters that differ in size, spread or orientation: it reads each row's
+responsibilities, its log-density under the mixture and its most
+responsible component before the row is learned. Use
+[`kmeans`](#kmeans--exponentially-weighted-k-means) where a distance to the
+nearest center is enough.
+
+Its parameters, their defaults and what each refuses are in its
+[docstring](https://rheon-dev.github.io/rheon/spec.html#rheon.spec.gmm),
+and the fields it writes in [OUTPUTS.md](OUTPUTS.md#gmm). The parameters
+every spec takes are in [What every spec takes](#what-every-spec-takes).
+
+#### The update
+
+Each component is an exponentially weighted mean and covariance, fed the row
+at weight `w r_j`, its responsibility read from the components before the
+row (Cappé and Moulines' online EM, in the mean form):
+
+```
+r_j   = π_j N(x; μ_j, Σ_j) / Σ_l π_l N(x; μ_l, Σ_l)      Σ_j = C_j + reg_covar · I
+W'_j  = λW_j + w r_j                                    μ'_j = μ_j + (w r_j / W'_j)(x − μ_j)
+C'_j  = (λW_j / W'_j)(C_j + (w r_j / W'_j)(x − μ_j)(x − μ_j)ᵀ)
+```
+
+Until it starts, the model buffers its rows and fits batch EM to them each
+time the buffer doubles. It starts once every component is identified, the
+fit beats one fewer component by `delta_bic`, and the fit has stopped moving
+between tries; the docstring's Notes give each condition, under *The start*.
+
+#### Example
+
+**Two clusters of different sizes are found with their weights.** This
+code plants two clusters, 65 and 35 percent of the rows, and prints each
+component's weight and mean at the end:
+
+```python
+import numpy as np
+import polars as pl
+from rheon import polars as rp
+
+# Two round clusters, 65 and 35 percent of the rows.
+rng = np.random.default_rng(1)
+n = 4_000
+far = rng.random(n) < 0.65
+x = rng.standard_normal((n, 2)) * 0.5 + np.where(far[:, None], [4.0, 3.0], [0.0, 0.0])
+pl.DataFrame(x, schema=["a", "b"]).write_parquet("pair.parquet")
+
+# Learn every row, then print each component's weight and mean.
+gm = rp.spec.gmm("gm", features=["a", "b"], n_components=2, half_life=float("inf"))
+bank = rp.ModelBank([gm])
+bank.fit(pl.scan_parquet("pair.parquet"))
+found = bank.coef().pivot(on="term", index="cluster", values="coef").sort("cluster")
+for r in found.iter_rows(named=True):
+    a, b = round(r["a"], 1) + 0.0, round(r["b"], 1) + 0.0  # + 0.0: no "-0.0"
+    print(f"weight {r['weight']:.2f} at ({a}, {b})")
+```
+
+```text
+weight 0.66 at (4.0, 3.0)
+weight 0.34 at (0.0, 0.0)
+```
 
 ### `micro` — density-based clustering, any shape
 

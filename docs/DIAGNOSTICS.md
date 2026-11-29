@@ -1283,6 +1283,8 @@ prediction's `withheld_reason` names the gate that held it:
 | none, the check beside the statistic (`corrchange`, `kind="monitor"`): a span whose correlation statistic passed its critical value while the same CUSUM of `x̃² − ỹ²` passed it too, so the two columns' scale ratio moved and the statistic is off its null law; its `flag` is null | `scale_ratio_moved` |
 | none, the sample itself (`tdigest`, `ddsketch`): a quantile level past the expected level of the smallest or largest of the `n` rows before it, `1/(n + 1)` or `n/(n + 1)`, see [`tdigest`](MODELS.md#tdigest--where-do-this-columns-quantiles-stand) | `level_beyond_sample` |
 | none, the row itself (`garch` with inputs under GARCH or GJR): an input below 0, which the variance equation cannot read, since its term `π'x` could take the variance below 0; the row is learned as a row of weight 0 | `input_negative` |
+| none, the start's convergence itself (`gmm`): a start whose fit, refitted at each doubling of its buffer, scores the rows added since the last try more than `3 p / n` above the last try's fit did, `p` its free parameters and `n` the buffer's effective size | `not_converged` |
+| none, the start's buffer itself (`gmm`): a buffer at its `max_state_bytes` with no start, which is never forced | `above_max_state_bytes` |
 
 The reasons are listed in their order of precedence, which is the order
 `withheld_reason` reports them in. `max_error_inflation` is on by default

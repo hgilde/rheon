@@ -55,6 +55,7 @@ BUILDERS = [
     "krls",
     "holt",
     "kmeans",
+    "gmm",
     "micro",
     "ew_class",
     "hoeffding_tree_classifier",

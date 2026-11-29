@@ -206,8 +206,9 @@ pub use clock_drift::ClockDrift;
 pub use clock_span::{DEFAULT_STATE_BYTES, STATE_BYTES_CEILING, check_max_state_bytes};
 pub use clock_steps::{ClockSteps, StepStat};
 pub use cluster::{
-    ClusterSummary, FeatureMoments, KMeans, KMeansCfg, LINK_FACTOR, LINK_FLOOR, LINK_QUANTILE,
-    Micro, MicroCfg, MicroCluster, SeedRule, SplitMix64, dist2, merged_radius2,
+    ClusterSummary, FeatureMoments, Gmm, GmmCfg, GmmCovariance, GmmFit, GmmRead, GmmWait, KMeans,
+    KMeansCfg, LINK_FACTOR, LINK_FLOOR, LINK_QUANTILE, Micro, MicroCfg, MicroCluster, SeedRule,
+    SplitMix64, dist2, merged_radius2,
 };
 pub use conformal::{Conformal, gauss_gain, ln_basic, norm_ppf};
 pub use conformal_variants::{

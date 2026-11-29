@@ -1628,7 +1628,7 @@ fn variants() -> Vec<String> {
 /// name here, and a fixture.
 #[test]
 fn the_variant_names_are_frozen() {
-    const FROZEN: [&str; 45] = [
+    const FROZEN: [&str; 46] = [
         "EwCov",
         "EwRidge",
         "Rls",
@@ -1674,6 +1674,7 @@ fn the_variant_names_are_frozen() {
         "HalfSpaceTrees",
         "RandomCutForest",
         "Sarima",
+        "Gmm",
     ];
     assert_eq!(
         variants(),
@@ -1794,7 +1795,7 @@ fn every_layout_a_schema_moved_is_written_by_a_fixture() {
     if regenerating() {
         return;
     }
-    const FORMS: [(&str, &[&str]); 274] = [
+    const FORMS: [(&str, &[&str]); 280] = [
         // PLAN 569, at schema 72: `ftrl`'s scaler and warm-up under
         // `standardize`, past the warm-up's count and inside it.
         ("ftrl_standardized", &["model", "Ftrl", "scaler", "m"]),
@@ -2499,6 +2500,23 @@ fn every_layout_a_schema_moved_is_written_by_a_fixture() {
             "sarima_estimated",
             &["model", "Sarima", "est", "1", "buf", "w"],
         ),
+        // `gmm` (task 506): its started components, and before the start
+        // its buffer and the last try's fit.
+        ("gmm", &["model", "Gmm", "comps", "Full", "0", "w_sum"]),
+        (
+            "gmm_spherical",
+            &["model", "Gmm", "comps", "Spherical", "0", "w_sum"],
+        ),
+        (
+            "gmm_tied",
+            &["model", "Gmm", "comps", "Tied", "total", "w_sum"],
+        ),
+        (
+            "gmm_tied",
+            &["model", "Gmm", "comps", "Tied", "comps", "0", "w_sum"],
+        ),
+        ("gmm_buffer", &["model", "Gmm", "buf_w"]),
+        ("gmm_buffer", &["model", "Gmm", "last_fit"]),
     ];
     // Capped Hoeffding tree fixtures hold at least one cap-deactivated leaf.
     {

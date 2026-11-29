@@ -155,7 +155,7 @@ shows them at work.
          - ``ewridge``, ``seqtest``, ``rcov``, ``hmm``, ``corrchange``,
            ``audit``, ``hawkes``, ``garch``, ``dcc``, ``realized``, ``pca``,
            ``power_variation``, ``tdigest``, ``ddsketch``, ``ewm_moments``,
-           ``ar``, ``spectral``, ``sarima``, ``isotonic``, ``krls``, ``vector_ar``, ``dependence``,
+           ``ar``, ``spectral``, ``sarima``, ``gmm``, ``isotonic``, ``krls``, ``vector_ar``, ``dependence``,
            ``hoeffding_tree_classifier``, ``hoeffding_tree_regressor``,
            ``bandit``, ``half_space_trees``, ``random_cut_forest``
 ``emit_target_weight``
@@ -504,7 +504,8 @@ releases none. A regression writes, with ``<t>`` a target:
     ``above_max_error_inflation``, ``below_warm_rows``, ``ill_conditioned``,
     ``unstable_rate``, ``not_identified``, ``scale_ratio_moved``, ``not_separated``,
     ``level_beyond_sample``, ``input_negative`` and ``target_not_positive`` are named in that
-    order, the first that withheld anything.
+    order, the first that withheld anything; a ``gmm`` spec's ``Enum`` alone adds
+    ``not_converged`` and ``above_max_state_bytes`` after them.
     ``below_warm_rows`` is the model's own warm-up: the rows ``kmeans``,
     ``hmm`` and ``bocpd`` hold to seed their centres, states or prior from
     (``warm_rows``), a count of rows, where ``min_weight`` is a weight, the
@@ -547,7 +548,13 @@ releases none. A regression writes, with ``<t>`` a target:
     the rule. ``input_negative`` is a ``garch`` row
     under ``vol="garch"`` or ``"gjr"`` with an input (a feature) below 0,
     which its variance equation cannot read: the row reports nothing and is
-    learned as a row of weight 0. Fields null for another reason,
+    learned as a row of weight 0. ``not_converged`` is a ``gmm`` start whose
+    fit still moves between tries of its buffer, and ``above_max_state_bytes``
+    a ``gmm`` buffer at its ``max_state_bytes`` with no start, which is never
+    forced; no other model names either, so no other spec's ``Enum`` holds
+    them. A ``gmm`` start also waits as ``not_identified`` and
+    ``not_separated``, and the ``gmm`` builder's docstring has each
+    condition. Fields null for another reason,
     such as a skipped row or a statistic not yet due, leave it null. An
     ``Enum`` rather than a string, because a string column costs sixteen
     bytes a row even when every value is null.
@@ -1303,6 +1310,7 @@ from rheon._spec import (
     ftrl,
     garch,
     glm,
+    gmm,
     half_space_trees,
     hawkes,
     hmm,
@@ -1346,6 +1354,7 @@ __all__ = [
     "ftrl",
     "garch",
     "glm",
+    "gmm",
     "hawkes",
     "hmm",
     "holt",

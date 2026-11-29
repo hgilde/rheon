@@ -637,6 +637,8 @@ reason = "_RELATIVE_REMOVED, the module's constant shared with po.target, ends i
 
 [messages."crates/rheon-core/src/clock_span.rs"]
 
+[messages."crates/rheon-core/src/cluster/gmm.rs"]
+
 [messages."crates/rheon-core/src/conformal_variants.rs"]
 
 [messages."crates/rheon-core/src/dcc.rs"]
@@ -910,6 +912,8 @@ reason = "_RELATIVE_REMOVED, the module's constant shared with po.target, ends i
 [vocabulary."crates/rheon-core/src/class_metrics.rs#messages"]
 
 [vocabulary."crates/rheon-core/src/clock_span.rs#messages"]
+
+[vocabulary."crates/rheon-core/src/cluster/gmm.rs#messages"]
 
 [vocabulary."crates/rheon-core/src/conformal_variants.rs#messages"]
 

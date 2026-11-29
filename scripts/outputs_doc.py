@@ -75,6 +75,7 @@ FAMILIES: dict[str, tuple[str, ...]] = {
     ),
     "Clustering and classification": (
         "kmeans",
+        "gmm",
         "micro",
         "ew_class",
         "hoeffding_tree_classifier",
@@ -541,6 +542,22 @@ MEANING_BY_MODEL: dict[tuple[str, str], str] = {
         "mean collusive displacement (CoDisp) across the forest, non-negative and unbounded above "
         "(larger values denote stronger anomalies; 0 before any point is inserted)"
     ),
+    ("gmm", "cluster"): (
+        "the most responsible component, from 0, read before the row is learned from"
+    ),
+    ("gmm", "dist"): "the row's Mahalanobis distance to `cluster`'s component",
+    ("gmm", "log_density"): "the row's log-density under the mixture, `log f(x)`",
+    ("gmm", "withheld_reason"): (
+        "why the row's fields are null, as for every model, and two reasons only a `gmm` "
+        "spec's `Enum` holds, after the shared ones: `not_converged`, a start whose fit still "
+        "moves between tries of its buffer, and `above_max_state_bytes`, a buffer at its "
+        "`max_state_bytes` with no start, which is never forced. Before the start, "
+        "`below_warm_rows` until the start is first tried, then `not_identified` or "
+        "`not_separated` for the condition that failed"
+    ),
+    ("gmm", "membership_<j>"): (
+        "component `<j>`'s responsibility for the row, from 0; they sum to 1"
+    ),
 }
 
 #: A model whose rule for a stem differs from `ALSO_NULL`'s.
@@ -580,6 +597,13 @@ ALSO_NULL_BY_MODEL: dict[tuple[str, str], str] = {
         "while withheld, before the first learned row, and under `window_size` when every "
         "learned row has aged out of the window (`not_identified`)"
     ),
+    **{
+        ("gmm", s): (
+            "while withheld, which includes every row before the start: the start waits until "
+            "its buffer identifies its components, tells them from one fewer and stops moving"
+        )
+        for s in ("cluster", "log_density", "dist", "membership_<j>")
+    },
     ("hmm", "loglik"): UNTIL_SEEDED,
     ("half_space_trees", "score"): (
         "while withheld, including the first tumbling window of `window_rows` learned rows "
@@ -1169,6 +1193,8 @@ def stem(
             return f"causality<i>_{kind}"
     if base.startswith("dist_") and base[5:].isdigit():
         return "dist_<j>"
+    if base.startswith("membership_") and base[len("membership_") :].isdigit():
+        return "membership_<j>"
     if base.startswith("p_") and base != "p_change":
         return "p_<label>"
     if base.startswith("score_"):

@@ -53,6 +53,7 @@ pub use renamed::{RENAMED, RENAMED_VALUES, name_renamed};
 mod anomaly;
 mod bandit;
 mod dependence;
+mod gmm;
 mod kind;
 mod krls;
 mod moments;
@@ -63,6 +64,7 @@ pub use anomaly::{
 };
 pub use bandit::{BanditSpec, bandit_cfg, is_eps_greedy};
 pub use dependence::{DependenceSpec, dependence_cfg};
+pub use gmm::GmmSpec;
 pub use krls::{KrlsSpec, krls_cfg};
 pub(crate) use moments::moment_leg_column;
 pub use moments::{MOMENT_KINDS, MomentKinds, MomentLegs, MomentTerms, ewm_moments_cfg};
@@ -2210,6 +2212,11 @@ pub enum ModelKind {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         max_state_bytes: Option<u64>,
     },
+    /// A Gaussian mixture by exponentially weighted online EM
+    /// (`rheon_core::Gmm`), started from batch EM on a bounded buffer once
+    /// the buffer identifies and separates its components. No targets.
+    #[serde(rename = "gmm")]
+    Gmm(GmmSpec),
 }
 
 /// One term of a `power_variation` spec: its name, which names its fields
@@ -3274,6 +3281,9 @@ impl Spec {
             // The start is the gate: nothing is reported before its fit is
             // accepted, which waits on Kish's count and the standard errors.
             ModelKind::Sarima { .. } => 0.0,
+            // The start is the gate: it waits until its buffer identifies,
+            // separates and settles its components, which no row count says.
+            ModelKind::Gmm(_) => 0.0,
             // The noise gate is this model's readiness gate
             // (docs/WARMUP-AND-CONVERGENCE.md §2.1): `max_error_inflation`
             // tracks the model where a count of weight cannot, and the

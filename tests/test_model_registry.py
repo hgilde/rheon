@@ -54,6 +54,7 @@ MINIMAL: dict[str, dict[str, object]] = {
     "expectile": {"expectile": 0.8},
     "holt": {"features": None},
     "kmeans": {"targets": None, "features": ["x0", "x1"], "n_clusters": 2},
+    "gmm": {"targets": None, "features": ["x0", "x1"], "n_components": 2},
     "micro": {"targets": None, "features": ["x0", "x1"], "eps": 0.3},
     "ew_class": {"targets": None, "label": "y", "classes": ["a", "b"], "precision_prior": 1.0},
     "seqtest": {"features": None, "half_life": None},
@@ -152,8 +153,8 @@ def decays(kind: str) -> bool:
 #: and ``power_variation`` (measures of a target's variation, not its value),
 #: ``pca`` (components, no target), ``tdigest`` and ``ddsketch`` (a target's
 #: quantiles, read from the rows before it), ``ewm_moments`` (moments of
-#: the columns) and ``spectral`` (a target's power at chosen periods) -- sit
-#: them out.
+#: the columns), ``spectral`` (a target's power at chosen periods) and
+#: ``gmm`` (a mixture's components, no target) -- sit them out.
 REGRESSIONS = frozenset(MINIMAL) - {
     "ew_cov",
     "kmeans",
@@ -182,6 +183,7 @@ REGRESSIONS = frozenset(MINIMAL) - {
     "bandit",
     "half_space_trees",
     "random_cut_forest",
+    "gmm",
 }
 
 
@@ -379,6 +381,7 @@ DIAGNOSTIC_READS: dict[str, set[str]] = {
             "expectile",
             "holt",
             "kmeans",
+            "gmm",
             "micro",
             "ew_class",
             "seqtest",
