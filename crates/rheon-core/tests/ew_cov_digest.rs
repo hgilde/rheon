@@ -109,6 +109,7 @@ fn portable() -> Vec<(usize, String)> {
 }
 
 /// The whole configurations: each optional part of `ew_cov` at least once.
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn whole() -> Vec<(usize, String)> {
     let all = r#"["mean", "var", "std", "cov", "corr", "partial_corr", "mahal"]"#;
     vec![
@@ -216,11 +217,11 @@ fn without_shrinkage_every_output_and_state_byte_is_as_before() {
     );
 }
 
+// Held only where it was measured: its libm and faer bits follow the platform,
+// so another one does not compile it (not `#[ignore]`: `--include-ignored`
+// would run it there and fail). The portable digest above runs everywhere.
 #[test]
-#[cfg_attr(
-    not(all(target_os = "linux", target_arch = "x86_64")),
-    ignore = "its libm and faer bits were measured on Linux x86-64; the portable digest runs here"
-)]
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn without_shrinkage_every_factorized_output_is_as_before() {
     assert_eq!(
         format!("{:016x}", digest(whole(), true)),
@@ -299,11 +300,9 @@ fn without_shrinkage_every_classifier_state_byte_is_as_before() {
     );
 }
 
+// Held only where it was measured (Linux x86-64), as the ew_cov one above.
 #[test]
-#[cfg_attr(
-    not(all(target_os = "linux", target_arch = "x86_64")),
-    ignore = "its libm bits were measured on Linux x86-64; the portable digest runs here"
-)]
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn without_shrinkage_every_classifier_output_is_as_before() {
     assert_eq!(
         format!("{:016x}", classifier_digest(true)),
