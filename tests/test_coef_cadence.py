@@ -119,6 +119,7 @@ KINDS = [
     "vector_ar",
     "sarima",
     "kmeans",
+    "gmm",
     "micro",
     "ew_class",
     "hmm",
@@ -162,6 +163,8 @@ def kind(name: str, h: float | str, **common) -> dict:
             spacing="1m" if isinstance(h, str) else 60.0,
         ),
         "kmeans": dict(features=two, n_clusters=2, warm_rows=50),
+        # One component starts inside the stream; two never separate on it.
+        "gmm": dict(features=two, n_components=1),
         "micro": dict(features=two, eps=0.3),
         "ew_class": dict(label="c", classes=["a", "b"], features=two, precision_prior=1.0),
         "hmm": dict(features=two, n_components=2, precision_prior=0.1),

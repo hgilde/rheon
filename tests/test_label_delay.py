@@ -29,7 +29,7 @@ import pytest
 from conftest import run_online
 from rheon import polars as rp
 from rheon.polars import stream
-from test_model_registry import MINIMAL
+from test_model_registry import MINIMAL, decays
 
 TIER = "mixed"
 
@@ -1746,6 +1746,10 @@ def diagnostics(kind: str) -> dict:
     """`DIAGNOSTICS` as ``kind`` takes them."""
     if kind == "expectile":
         return {k: v for k, v in DIAGNOSTICS.items() if k not in OFF_MEAN}
+    if not decays(VARIANT_OF.get(kind, (kind, {}))[0]):
+        # Where nothing decays the break test's memory is the fit's, and both
+        # its fits read the whole stream: it is given a memory of its own.
+        return DIAGNOSTICS | {"breaks_half_life": 100.0}
     return DIAGNOSTICS
 
 

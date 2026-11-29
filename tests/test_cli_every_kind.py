@@ -1275,6 +1275,7 @@ CASES: list[Case] = [
             "se_bound": 1e3,
             "spacing": 0.5,
             "max_state_bytes": 1 << 20,
+            "conformal_symmetric": False,
         },
     ),
     # The other stream keys but the embargo, which `sarima` refuses, with

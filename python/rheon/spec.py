@@ -21,7 +21,7 @@ shows them at work.
 ``targets``, ``features``
     Column names. A target is what the model predicts. A feature is what it
     reads from the same row. A model with no target (``ew_cov``, ``ewm_moments``,
-    ``kmeans``, ``micro``, ``pca``, ``deco``, ``bocpd``, ``corrchange``,
+    ``kmeans``, ``gmm``, ``micro``, ``pca``, ``deco``, ``bocpd``, ``corrchange``,
     ``hmm``, ``rcov``, ``half_space_trees`` and ``random_cut_forest``) takes
     ``features`` alone, ``bandit`` takes ``features``, ``reward`` and ``arm``,
     ``audit`` takes ``columns`` alone, and ``holt``, ``seqtest``, ``ar``,

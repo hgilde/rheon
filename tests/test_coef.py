@@ -157,6 +157,8 @@ COEF_SPECS = [
         half_life=30,
         precision_prior=1.0,
     ),
+    # One component, which these rows' one cluster start inside the 200 rows.
+    rp.spec.gmm("m", features=["x1", "x2"], half_life=30, n_components=1),
     rp.spec.hmm("m", features=["x1", "x2"], half_life=30, n_components=2, precision_prior=0.1),
     rp.spec.deco("m", features=["x1", "x2"], half_life=30),
     # Each of ``y``'s positive rows an event of its node.

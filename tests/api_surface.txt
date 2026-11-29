@@ -391,7 +391,6 @@
     seed = None
     max_iter = None
     tol = None
-    max_state_bytes = None
     common
   half_space_trees:
     name
@@ -730,7 +729,6 @@
     enforce_invertibility = True
     se_bound = 0.1
     spacing = None
-    max_state_bytes = None
     common
   seqtest:
     name
