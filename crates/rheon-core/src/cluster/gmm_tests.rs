@@ -150,7 +150,10 @@ fn the_held_out_margin_defers_a_start_below_delta_bic_and_takes_one_above() {
     let mut before = Gmm::new(GmmCfg::new(2, 2, GmmCovariance::Full)).unwrap();
     feed(&mut before, &rows[..at], 1.0);
     let (prev, seen) = before.last_fit.clone().expect("a last try");
-    let fewer = before.last_fewer.clone().expect("a last fit of one component");
+    let fewer = before
+        .last_fewer
+        .clone()
+        .expect("a last fit of one component");
     let mut xs = before.buf_x.clone();
     xs.extend_from_slice(&rows[at]);
     let mut ws = before.buf_w.clone();
