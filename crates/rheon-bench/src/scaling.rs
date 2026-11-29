@@ -221,7 +221,14 @@ pub const CELLS: &[Cell] = &[
     // under the byte cap state and per-row work stay bounded at any stream age.
     cell("hoeffding_tree_regressor.k", 4, 8, Pow(1), Pow(1)),
     cell("hoeffding_tree_regressor.targets", 1, 8, Pow(1), Pow(1)),
-    cell("hoeffding_tree_regressor.history", 1000, 8, Const, Const),
+    // A block is judged by the process's CPU time, which counts every
+    // thread's. At 200 rows a block of either tree ran 0.03 to 0.1 ms here,
+    // short enough that other threads' CPU in the same window, which this
+    // Mac never showed in ten runs, read the classifier's 8x history at
+    // 3.19x against its 2.83x on CI's macOS runner (2026-11-29). So their
+    // blocks are 2,000 rows (about 0.3 and 1 ms), on histories ten times as
+    // long, so a block stays a small share of the history it is read at.
+    cell("hoeffding_tree_regressor.history", 10_000, 8, Const, Const),
     // Each target's run steps its lags' rings and the parameters' `n x n`
     // information a row: in the season, `L = max(p + sP, q + sQ)` lags read
     // and held; each target its own run; past the start its buffer is gone.
@@ -277,7 +284,9 @@ pub const CELLS: &[Cell] = &[
     // under the byte cap state and per-row work stay bounded at any stream age.
     cell("hoeffding_tree_classifier.k", 4, 8, Pow(1), Pow(1)),
     cell("hoeffding_tree_classifier.classes", 2, 8, Pow(1), Pow(1)),
-    cell("hoeffding_tree_classifier.history", 1000, 8, Const, Const),
+    // Its blocks 2,000 rows on histories ten times as long, as the
+    // regressor's.
+    cell("hoeffding_tree_classifier.history", 10_000, 8, Const, Const),
     // Each row scores every arm (`K` triangular solves of `O(d²)`) and updates
     // the logged arm (`O(d²)`), holding `K` upper-triangular factors of `O(d²)`.
     cell("bandit.arms", 2, 8, Pow(1), Pow(1)),
@@ -1085,7 +1094,11 @@ fn model_case(id: &str, n: usize) -> ModelCase {
             obj.remove("half_life");
             obj.remove("min_weight");
             let c = ModelCase::new(s, lin).block(200);
-            if dim == "history" { c.warm(n) } else { c }
+            if dim == "history" {
+                c.warm(n).block(2_000)
+            } else {
+                c
+            }
         }
         ("ftrl", "k") => ModelCase::new(fit(json!({"type": "ftrl"}), n, 1), lin),
         ("ftrl", "history") => ModelCase::new(fit(json!({"type": "ftrl"}), 8, 1), lin).warm(n),
@@ -1311,7 +1324,11 @@ fn model_case(id: &str, n: usize) -> ModelCase {
             obj.remove("half_life");
             obj.remove("min_weight");
             let c = ModelCase::new(s, Shape::Classes(classes)).block(200);
-            if dim == "history" { c.warm(n) } else { c }
+            if dim == "history" {
+                c.warm(n).block(2_000)
+            } else {
+                c
+            }
         }
         ("bandit", "arms" | "k" | "history") => {
             let (arms, k) = match dim {
