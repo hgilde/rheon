@@ -1530,6 +1530,28 @@ model that only the new build has is listed as an addition and passes.
 
 ### Fixed
 
+- **`garch`'s Euclidean fallback projection stops each parameter on its own
+  scale** (PLAN 584; review 2026-11-29, §6). Dykstra's sweeps stopped when no
+  coordinate moved by `1e-14` of the point's *largest* coordinate. `ω` is a
+  variance and the other parameters are pure numbers, so they stopped
+  `1e-14 ω` short of the projection: `1.7e-10` at `ω = 1e4`, `1.5e-6` at
+  `1e8` and `1.5e-2` at `1e12` (a standard error of `α`), an accuracy that
+  depended on the target's units although GARCH is equivariant to them. Each
+  coordinate now stops at `1e-14` of its own size (at least 1); every set
+  bounds `ω` alone, so the stop was the only place the units met. Held to
+  the projection by its optimality conditions on the unit-free block at
+  `ω` from `1e-6` to `1e12` (within `1e-12`; the old stop failed at `1e4`).
+  Over every projection the state fixtures' runs make (29,023), none is
+  further from that exact projection than before by more than `1e-12`, and
+  27 come closer by up to `1e-11`. No emitted output moved: 8 forms, 3
+  seeds and the series scaled by 1 to `1e6` (`ω` to `1e12`), 96 runs, are
+  bit-identical. The withheld start fits of the `garch_skewt` fixture's
+  state (`ν` at its floor of 2.05, `λ` at −0.99, where the optimizer's
+  active set turns on residues of `1e-15`) took other paths: the 100-row
+  fit to a higher maximum (log-likelihood 102.41 against 102.26; sweeps run
+  until nothing moves reach 102.42), the 200-row fit to a lower one (198.18
+  against 199.18, which those sweeps keep).
+
 - **`glm`'s adaptive refit no longer commits a fit that a few rows of high
   leverage determine by themselves.** Its rule for a fit with a row past the
   leverage cut, at most one row in 20 above half the cut, now also asks the
