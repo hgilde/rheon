@@ -3373,6 +3373,19 @@ model that only the new build has is listed as an addition and passes.
 
 ### Performance
 
+- **A grouped bank takes a group's last row with each empty output field
+  tested inline.** The bank keeps the last row each group learned from,
+  copied out of the chunk's buffers each time the group appears, and the
+  fields most specs leave empty (the robust standard errors, the
+  smoothers' lists, the scores) each cost a function's call to find
+  nothing to copy. The test is now inlined at each field and only the
+  copy is out of line. On arm64 `seqtest` at 1,000 groups runs 9,621
+  instructions a row where it ran 9,751 (v2.0.0: 8,730), counted by the
+  process's retired-instruction counter around a block of 1,000 rows, and
+  times 0.98-0.99 of the build before in both code layouts (ABBA, 30
+  rounds, two runs each, load 3-5; an identical binary's median 1.00).
+  Outputs and states unchanged to the bit. x86-64 is not timed yet.
+
 - **`hmm` keeps its factor cache's slots between rows, and tests a
   state's width first when it decides whether the states take up their
   factors.** Each learned row emptied the cache by draining it, so the
