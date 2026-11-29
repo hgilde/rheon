@@ -17,9 +17,13 @@
 //! weight at `φ` (as many rows as terms, or a phase held by one row while the
 //! others' weight has decayed away) `c(φ)` is 0, and `v(φ)` is 0 whatever the
 //! noise: rounding alone decides its sign, so it is no estimate. It is
-//! withheld where `c(φ)` is at or below `PIVOT`. On the indicator basis of a
+//! withheld where `|c(φ)|` is at most `PIVOT`. On the indicator basis of a
 //! bucket `c` is `(V1² − V2) / V1²`, so this is the bucket form's own rule
 //! that a bucket one row's weight fills (`V1² = V2`) reads no variance.
+//! `c(φ) = 1 − Σ aᵢ²` for the fit's weights `aᵢ` at `φ`, which sum to 1, so
+//! it is negative where the fit reaches far from its rows (a phase in a gap
+//! between them, where the weights swing either side of 0); such a read is
+//! not 0 by construction, and is kept as it was.
 //! `G₂` is kept only for a variance or a standard deviation.
 //!
 //! **Withheld** where the rows read are fewer than `min_samples`, or where
@@ -304,9 +308,9 @@ impl Gram {
             return self.c + dev;
         }
         // The residual freedom at `φ`, `c = 1 − gᵀ G₂ g` with `g = G⁻¹ z`:
-        // at or below `PIVOT` the variance is 0 by construction, its sign
+        // 0 to rounding, the variance is 0 by construction, its sign
         // rounding's, and it is withheld.
-        if self.residual_share(&beta[(m - 1) * p..]) <= PIVOT {
+        if self.residual_share(&beta[(m - 1) * p..]).abs() <= PIVOT {
             return f64::NAN;
         }
         let v = dot(&beta[p..2 * p]) - dev * dev;
@@ -749,6 +753,25 @@ mod tests {
             let (v, _, c) = var_and_share(&g, phi);
             assert!(c.abs() <= PIVOT && v.is_nan(), "φ={phi}: v {v}, c {c}");
         }
+        // Rows bunched in a tenth of the period, read across from them: the
+        // fit's weights there swing either side of 0, `Σ aᵢ² > 1` and `c(φ)`
+        // is well below 0. Not 0 by construction, so the variance is read
+        // (null only where the fit of the squares is below the square of the
+        // fit, as before).
+        let bunched = gram_of(&[
+            (0.0, 100.3, 1.0),
+            (0.03, 99.1, 1.0),
+            (0.06, 100.8, 1.0),
+            (0.09, 98.6, 1.0),
+            (0.1, 101.2, 1.0),
+        ]);
+        let (v, raw, c) = var_and_share(&bunched, 0.55);
+        assert!(c < -1.0, "across from the rows: c {c}");
+        assert_eq!(
+            v.is_nan(),
+            raw < 0.0,
+            "across from the rows: v {v}, raw {raw}"
+        );
         // A fourth row at phase 0: phase 0 has two rows, a third none spare.
         let four = [
             (0.0, 100.3, 1.0),
@@ -774,7 +797,7 @@ mod tests {
             let mut rows = four;
             rows[3] = (0.1, 103.0, w4);
             let (v, raw, c) = var_and_share(&gram_of(&rows), third);
-            assert_eq!(c > PIVOT, read, "fourth weight {w4}: c {c}");
+            assert_eq!(c.abs() > PIVOT, read, "fourth weight {w4}: c {c}");
             assert_eq!(v.is_nan(), !read, "fourth weight {w4}: v {v}, c {c}");
             // At 1e-30 the variance before it is withheld is rounding (5.6e-16
             // on arm64 macOS, of either sign by platform), which was read.

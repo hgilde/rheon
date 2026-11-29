@@ -42,12 +42,15 @@ model that only the new build has is listed as an addition and passes.
   variance and standard deviation are null where `c(φ) = 1 − zᵀ G⁻¹ G₂ G⁻¹
   z`, the share of the rows' noise variance the variance keeps (its mean
   is `c(φ) σ²` under rows of equal noise: 0.6266 against `c = 0.6270` over
-  20,000 draws), is at most `1e-12`. On a bin's indicator basis `c` is
+  20,000 draws), is within `1e-12` of 0. On a bin's indicator basis `c` is
   `(V1² − V2) / V1²`, so this is the bucket form's rule that a bin one row's
   weight fills reads no variance. A rule on the row count reads two of the
   review's four cases: four rows a third of the period apart, read at a
   phase one of them holds, and a fourth row of weight `1e-30`, whose read
-  was `5.6e-16`. A mean, and the bucket form, do not move. Moves: an
+  was `5.6e-16`. `c(φ)` is `1 − Σ aᵢ²` for the fit's weights at the phase,
+  which sum to 1, so it is below 0 where the fit reaches across a gap
+  between its rows; such a read is not 0 by construction and is kept. A
+  mean, and the bucket form, do not move. Moves: an
   `ewm_profile` variance or standard deviation with `harmonics`, null at a
   phase whose fit has no freedom (none was in a release).
 
@@ -3569,7 +3572,9 @@ model that only the new build has is listed as an addition and passes.
 
 - **A windowed mean keeps its values' proportions however far it is read
   from them at the cost it had before** (review 2026-11-23, WIN-1; the
-  trade-off review of 2026-11-29, item 1). The oldest held value's mass
+  trade-off review of 2026-11-29, item 1), where its first form was
+  recorded as "A windowed mean costs one more `exp2` a row on an irregular
+  clock". The oldest held value's mass
   inside the window was two masses, one of a distance that repeats (the
   window's length) and is kept between rows. The fix first took it as a
   discount and a mass, neither of which repeats unless the clock's steps

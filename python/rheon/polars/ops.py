@@ -3025,9 +3025,9 @@ def ewm_profile(
     weigh at ``φ`` (as many rows as terms, or a phase held by one row while
     the others have decayed away) ``c(φ)`` is 0 and the variance is 0
     whatever the noise, its sign rounding's, so it is null where ``c(φ)``
-    is at most ``1e-12``. On the indicator basis of a bin ``c`` is ``(V1² −
-    V2) / V1²``, the bin's own rule. The oracle is statsmodels' ``WLS`` on
-    the same basis.
+    is within ``1e-12`` of 0. On the indicator basis of a bin ``c`` is
+    ``(V1² − V2) / V1²``, the bin's own rule. The oracle is statsmodels'
+    ``WLS`` on the same basis.
 
     **A window** keeps each phase's rows in two stacks, the oldest with the
     moments of the rows newer than it, so a row leaves by dropping its own,
