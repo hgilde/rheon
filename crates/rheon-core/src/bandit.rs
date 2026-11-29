@@ -866,8 +866,8 @@ mod tests {
             b.step(&x, &[Some(y), Some(arm as f64)], 1.0, 1.0);
         }
         // Check (alpha * R^-1)(alpha * R^-1)' == alpha^2 * (R' R)^-1 for each arm.
-        for a in 0..4 {
-            let st = &b.arms[a];
+        assert_eq!(b.arms.len(), 4);
+        for (a, st) in b.arms.iter().enumerate() {
             let mut ata = vec![0.0; k * k];
             for i in 0..k {
                 for j in 0..k {
