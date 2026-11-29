@@ -595,9 +595,9 @@ def gmm(
        the rows over the parameters, and a buffer of half again as many
        rows as parameters can pass it with a component pinned to a few
        rows, a singularity of the likelihood that BIC rewards. So the two
-       fits must also be told apart out of sample: the last try's fits
-       with ``n_components`` and with one fewer, scored on the rows added
-       since, which neither saw, must differ by ``delta_bic / 2`` in log
+       fits must also be told apart on rows they were not fitted to: the
+       last try's fits with ``n_components`` and with one fewer, scored on
+       the rows added since, must differ by ``delta_bic / 2`` in log
        density summed over those rows (at their Kish size), twice which is
        a prequential log Bayes factor on BIC's own scale, valid at any count
        of rows;
