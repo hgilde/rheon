@@ -392,6 +392,12 @@ fn every_model_refuses_at_restore_a_configuration_its_new_refuses() {
             1.into(),
             "tree_size must be at least 2",
         ),
+        refused(
+            Sarima::new(sarima_cfg()).unwrap(),
+            "spacing",
+            0.0.into(),
+            "spacing must be finite and above 0",
+        ),
     ];
     // Every model's `restore`: the twenty-one kinds, `robust` under both
     // losses.
@@ -844,6 +850,7 @@ fn exactly_the_scheduled_solvers_report_a_solve_share() {
             "random_cut_forest",
             share(RandomCutForest::new(random_cut_forest_cfg()).unwrap()),
         ),
+        ("sarima", share(Sarima::new(sarima_cfg()).unwrap())),
     ];
     let reporting: Vec<&str> = shares
         .iter()
@@ -913,6 +920,7 @@ const PROBED: &[(&str, &str)] = &[
     ("Bandit", "bandit"),
     ("HalfSpaceTrees", "half_space_trees"),
     ("RandomCutForest", "random_cut_forest"),
+    ("Sarima", "sarima"),
 ];
 
 #[test]

@@ -101,7 +101,7 @@ pub use model_cfgs::{
     BOCPD_HAZARD_ROWS, ar_cfg, audit_cfg, bocpd_cfg, corrchange_cfg, dcc_cfg, ddsketch_cfg,
     deco_block_names, deco_cfg, expectile_cfg, garch_cfg, glm_cfg, hawkes_cfg, hmm_cfg,
     huber_model, isotonic_cfg, pca_cfg, power_variation_cfg, quantile_model, rcov_cfg,
-    realized_cfg, sgd_model, spectral_cfg, tdigest_cfg,
+    realized_cfg, sarima_cfg, sgd_model, spectral_cfg, tdigest_cfg,
 };
 
 /// One grid combo: the rendered label plus the machine values it encodes, so
@@ -217,6 +217,7 @@ pub fn combos(spec: &Spec) -> Vec<Combo> {
         | ModelKind::EwmMoments { .. }
         | ModelKind::Ar { .. }
         | ModelKind::VectorAr(_)
+        | ModelKind::Sarima { .. }
         | ModelKind::Spectral(_)
         | ModelKind::Isotonic { .. }
         | ModelKind::Krls(_)

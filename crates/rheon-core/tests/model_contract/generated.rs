@@ -3137,3 +3137,149 @@ fn random_cut_forest_predict_is_the_step() {
         );
     }
 }
+
+/// A SARIMA(1,1,1)(0,1,1,4) with the probe's two features as regressors,
+/// over two targets, at fixed parameters: each target's own.
+fn sarima_cfg() -> SarimaCfg {
+    let params = |beta: f64| SarimaParams {
+        exog: vec![beta, -0.5],
+        ar: vec![0.4],
+        ma: vec![0.3],
+        seasonal_ar: vec![],
+        seasonal_ma: vec![-0.5],
+        sigma2: 0.8,
+    };
+    SarimaCfg {
+        n_targets: 2,
+        n_features: K,
+        order: [1, 1, 1],
+        seasonal_order: [0, 1, 1, 4],
+        params: vec![params(1.0), params(0.7)],
+        spacing: 1.0,
+        min_weight: 3.0,
+        max_state_bytes: None,
+        estimate: None,
+    }
+}
+
+#[test]
+fn sarima() {
+    // A prediction per target from its filter, before the row; `n_eff`
+    // every row's weight summed, with no decay (rule 8); the rings and the
+    // filter's state are what `clear_lags` starts again.
+    let r = probe_with(Sarima::new(sarima_cfg()).unwrap(), 2, Some(&Sarima::n_eff));
+    assert_eq!(r.kind, "sarima");
+    assert_eq!(r.n_targets, 2);
+    assert_eq!(r.n_outputs, 2);
+    assert_eq!(r.pred_len, 2);
+    assert!(r.roundtrips);
+    assert!(!r.lags_are_a_no_op);
+    let arma = SarimaCfg {
+        order: [2, 0, 1],
+        seasonal_order: [0, 0, 0, 0],
+        params: vec![
+            SarimaParams {
+                exog: vec![1.0, -0.5],
+                ar: vec![0.5, -0.2],
+                ma: vec![0.3],
+                seasonal_ar: vec![],
+                seasonal_ma: vec![],
+                sigma2: 1.0,
+            };
+            2
+        ],
+        ..sarima_cfg()
+    };
+    assert!(probe_with(Sarima::new(arma).unwrap(), 2, Some(&Sarima::n_eff)).roundtrips);
+}
+
+/// `sarima_cfg` with no differencing: the stream's clock steps of several
+/// slots leave slots with no features, whose values a differencing over
+/// regressors cannot form, so that spec reports on too few rows for the
+/// parity's count (`sarima/tests.rs` holds it there, on a stream without
+/// regressors).
+fn sarima_arma_cfg() -> SarimaCfg {
+    let params = |beta: f64| SarimaParams {
+        exog: vec![beta, -0.5],
+        ar: vec![0.4],
+        ma: vec![0.3],
+        seasonal_ar: vec![],
+        seasonal_ma: vec![-0.5],
+        sigma2: 0.8,
+    };
+    SarimaCfg {
+        order: [1, 0, 1],
+        seasonal_order: [0, 0, 1, 4],
+        params: vec![params(1.0), params(0.7)],
+        ..sarima_cfg()
+    }
+}
+
+#[test]
+fn sarima_predict_is_the_step() {
+    predict_is_the_step_without_the_step(|| Sarima::new(sarima_arma_cfg()).unwrap(), 2, false);
+    predict_is_the_step_without_the_step(
+        || {
+            Sarima::new(SarimaCfg {
+                min_weight: 0.0,
+                ..sarima_arma_cfg()
+            })
+            .unwrap()
+        },
+        2,
+        false,
+    );
+}
+
+/// A regression on the probe's two features with ARMA(0,0) errors, its
+/// parameters estimated: each target buffers until its start is accepted,
+/// then steps. (The probe's targets carry a level the regressors do not,
+/// with no differencing and no constant, which an autoregression would
+/// take up with `phi` at its bound; and its 400 rows leave the start only
+/// a few dozen rows to open in for the ready count, which a moving average's
+/// standard error under its bound needs more than.)
+fn sarima_estimated_cfg() -> SarimaCfg {
+    SarimaCfg {
+        order: [0, 0, 0],
+        seasonal_order: [0, 0, 0, 0],
+        params: vec![],
+        estimate: Some(SarimaEstimate::default()),
+        ..sarima_cfg()
+    }
+}
+
+#[test]
+fn sarima_estimated() {
+    // The same contract with the parameters estimated: `n_eff` the plain
+    // sum (rule 8), the buffer and the run in the round trip, and the
+    // rings and the start what `clear_lags` starts again.
+    let r = probe_with(
+        Sarima::new(sarima_estimated_cfg()).unwrap(),
+        2,
+        Some(&Sarima::n_eff),
+    );
+    assert_eq!(r.kind, "sarima");
+    assert!(r.roundtrips);
+    assert!(!r.lags_are_a_no_op);
+}
+
+/// The ready count is every model's, 300 of 400 rows: a row before a
+/// target's start is accepted counts where the model names why that
+/// target waits (`Sarima::wait`), and the ready path itself must still
+/// carry a third of the stream.
+#[test]
+fn sarima_estimated_predict_is_the_step() {
+    let waits = |m: &Sarima, j: usize| m.wait(j).map(SarimaWait::name);
+    predict_is_the_step_naming_waits(
+        || {
+            Sarima::new(SarimaCfg {
+                min_weight: 0.0,
+                ..sarima_estimated_cfg()
+            })
+            .unwrap()
+        },
+        2,
+        false,
+        Some(&waits),
+    );
+}

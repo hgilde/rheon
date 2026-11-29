@@ -108,6 +108,11 @@ EXTRA: dict[str, dict[str, Any]] = {
     # `half_space_trees`'s first tumbling window (250 by default) is longer
     # than the looser `min_weight` gates; a 2-row window lets every gate show.
     "half_space_trees": {"window_rows": 2},
+    # `sarima`'s start opens where every standard error is under its bound,
+    # past this stream's rows at the default: a loose one opens it early.
+    # The bound loose: this checks the plumbing, not the accuracy, which the oracle tests hold at
+    # the default se_bound.
+    "sarima": {"se_bound": 1e3},
 }
 #: The kinds that write no row of their own: they report through the state
 #: (``marginal``'s table, ``rcov``'s closed blocks).
@@ -126,6 +131,7 @@ NO_DECAY = frozenset(
         "hoeffding_tree_regressor",
         "half_space_trees",
         "random_cut_forest",
+        "sarima",
     }
 )
 SETTLED_KINDS = [k for k in KINDS if k not in NO_DECAY]
@@ -823,9 +829,9 @@ EMBARGO: dict[str, Any] = dict(clock="t", gap_cap=5.0, embargo=3.0)
         )
         for k in sorted(REGRESSIONS)
         for name, _ in _gates(k)
-        # `ar` and `vector_ar` refuse an embargo: their lags would be older
-        # for the rows they predict than for the rows they learn.
-        for held in ((False,) if k in ("ar", "vector_ar") else (False, True))
+        # `ar`, `vector_ar` and `sarima` refuse an embargo: their lags would be
+        # older for the rows they predict than for the rows they learn.
+        for held in ((False,) if k in ("ar", "vector_ar", "sarima") else (False, True))
     ],
 )
 def test_the_residual_spread_never_moves_with_a_gate(kind: str, name: str, held: bool):

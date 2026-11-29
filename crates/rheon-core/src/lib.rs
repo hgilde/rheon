@@ -150,6 +150,7 @@ mod root;
 mod run_length;
 mod runs;
 mod sandwich;
+mod sarima;
 mod scores;
 mod scratch;
 mod seqtest;
@@ -360,6 +361,10 @@ pub use root::{
 pub use run_length::{RunLength, RunValue};
 pub use runs::Runs;
 pub use sandwich::{RobustSeType, Sandwich};
+pub use sarima::{
+    MAX_GAP_SLOTS as SARIMA_MAX_GAP_SLOTS, Sarima, SarimaCfg, SarimaEstimate, SarimaParams,
+    SarimaWait,
+};
 pub use scores::{
     SlotIntervalScores, SlotScores, binary_log_loss, interval_width_winkler, pinball_loss,
 };

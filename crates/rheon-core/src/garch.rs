@@ -212,9 +212,9 @@ mod filter;
 mod fit;
 mod guard;
 mod horizons;
-mod linalg;
+pub(crate) mod linalg;
 mod math;
-mod optim;
+pub(crate) mod optim;
 mod series;
 
 pub use horizons::{HORIZON_WORK, HORIZON_WORK_CEILING, LIBM_CALL_COST, MAX_HORIZONS};

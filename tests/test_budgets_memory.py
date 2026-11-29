@@ -94,9 +94,10 @@ def stream(n: int = ROWS, seed: int = 7) -> pl.DataFrame:
         for grp in range(3):
             rows = np.arange(grp, n, 3)
             s, e = 1.0, 0.0
-            for i, z in zip(rows, rng.standard_normal(len(rows)), strict=True):
+            # `u`, not `z`: the target `z` above is the frame's column.
+            for i, u in zip(rows, rng.standard_normal(len(rows)), strict=True):
                 s = 0.05 + 0.15 * e * e + 0.8 * s
-                e = np.sqrt(s) * z
+                e = np.sqrt(s) * u
                 rets[i, col] = e
     return pl.DataFrame(
         {
@@ -178,6 +179,7 @@ EXCEPT = {
     "vector_ar": ONE_SLOT | (NOT_LEAST_SQUARES - {"emit_se_coef"}),
     # Trees have no linear coefficients and no coef cadence.
     "hoeffding_tree_regressor": ONE_SLOT | NOT_LEAST_SQUARES | {"coef_every"},
+    "sarima": ONE_SLOT | NOT_LEAST_SQUARES,
 }
 
 
@@ -206,6 +208,27 @@ WORKLOAD: list[tuple[str, str, dict, list[str]]] = [
     ("expectile", "expectile", fullest("expectile", **FIT, expectile=0.8), []),
     ("holt", "holt", fullest("holt", targets=["y"], group="g", half_life=25.0, **CLOCK), []),
     ("ar", "ar", fullest("ar", **FIT, lags=[1, 3]), []),
+    # No decay: its feature health and its break test read a memory of
+    # their own, given here. A
+    # slot is half a clock unit, so every step of the clock is whole slots;
+    # the bound is loose so the start opens on the irregular clock and the
+    # fields are dense.
+    (
+        "sarima",
+        "sarima",
+        fullest(
+            "sarima",
+            **{k: v for k, v in FIT.items() if k != "half_life"},
+            order=(1, 0, 0),
+            spacing=0.5,
+            # The bound loose: this checks the plumbing, not the accuracy, which the oracle tests
+            # hold at the default se_bound.
+            se_bound=1e3,
+            feature_health_half_life=100.0,
+            breaks_half_life=100.0,
+        ),
+        [],
+    ),
     (
         "isotonic",
         "isotonic",

@@ -1628,7 +1628,7 @@ fn variants() -> Vec<String> {
 /// name here, and a fixture.
 #[test]
 fn the_variant_names_are_frozen() {
-    const FROZEN: [&str; 44] = [
+    const FROZEN: [&str; 45] = [
         "EwCov",
         "EwRidge",
         "Rls",
@@ -1673,6 +1673,7 @@ fn the_variant_names_are_frozen() {
         "Bandit",
         "HalfSpaceTrees",
         "RandomCutForest",
+        "Sarima",
     ];
     assert_eq!(
         variants(),
@@ -1793,7 +1794,7 @@ fn every_layout_a_schema_moved_is_written_by_a_fixture() {
     if regenerating() {
         return;
     }
-    const FORMS: [(&str, &[&str]); 260] = [
+    const FORMS: [(&str, &[&str]); 274] = [
         // PLAN 569, at schema 72: `ftrl`'s scaler and warm-up under
         // `standardize`, past the warm-up's count and inside it.
         ("ftrl_standardized", &["model", "Ftrl", "scaler", "m"]),
@@ -2455,6 +2456,48 @@ fn every_layout_a_schema_moved_is_written_by_a_fixture() {
         (
             "random_cut_forest_shingle",
             &["model", "RandomCutForest", "shingle"],
+        ),
+        // `sarima` (task 487): each target's ring and its flags, the
+        // filter's mean and covariance, the regressors' rings; filling,
+        // the ring alone.
+        ("sarima", &["model", "Sarima", "series", "1", "ys"]),
+        ("sarima", &["model", "Sarima", "series", "0", "a"]),
+        ("sarima", &["model", "Sarima", "series", "0", "p"]),
+        ("sarima", &["model", "Sarima", "xs", "1"]),
+        ("sarima", &["model", "Sarima", "cfg", "params", "1", "exog"]),
+        ("sarima_filling", &["model", "Sarima", "series", "0", "ys"]),
+        ("sarima_filling", &["model", "Sarima", "xs", "0"]),
+        // Estimated (task 487, part 3): a run's parameters, `R`, its rings
+        // and its regressors' filtered ring; a buffer's slots and their
+        // regressors before the start (in both fixtures; `sarima_estimated`
+        // holds a run and a buffer side by side).
+        (
+            "sarima_estimated",
+            &["model", "Sarima", "est", "0", "run", "x"],
+        ),
+        (
+            "sarima_estimated",
+            &["model", "Sarima", "est", "0", "run", "rm"],
+        ),
+        (
+            "sarima_estimated",
+            &["model", "Sarima", "est", "0", "run", "rings", "z"],
+        ),
+        (
+            "sarima_estimated",
+            &["model", "Sarima", "est", "0", "run", "rings", "xf", "1"],
+        ),
+        (
+            "sarima_buffering",
+            &["model", "Sarima", "est", "1", "buf", "w"],
+        ),
+        (
+            "sarima_buffering",
+            &["model", "Sarima", "est", "1", "buf", "xw"],
+        ),
+        (
+            "sarima_estimated",
+            &["model", "Sarima", "est", "1", "buf", "w"],
         ),
     ];
     // Capped Hoeffding tree fixtures hold at least one cap-deactivated leaf.

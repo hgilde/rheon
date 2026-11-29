@@ -127,7 +127,18 @@ MINIMAL: dict[str, dict[str, object]] = {
     },
     "half_space_trees": {"targets": None, "half_life": None},
     "random_cut_forest": {"targets": None, "half_life": None},
+    # No decay: its estimate weighs every row it has learned.
+    "sarima": {"order": (1, 0, 0), "half_life": None},
 }
+
+
+def decays(kind: str) -> bool:
+    """Whether ``kind`` takes a decay: the capability the sweeps that
+    presume one read. A kind that decays nothing gives ``half_life=None`` in
+    ``MINIMAL``, with its reason beside that entry (``sarima``'s estimate
+    weighs every row it has learned)."""
+    return MINIMAL[kind].get("half_life", 1.0) is not None
+
 
 #: The sweeps fit a numeric target, so the models that predict none --
 #: ``ew_cov`` (moments), ``kmeans`` and ``micro`` (assignments, no target),
@@ -396,6 +407,11 @@ DIAGNOSTIC_READS: dict[str, set[str]] = {
             "bandit",
             "half_space_trees",
             "random_cut_forest",
+            # Its regressors' coefficients are estimated with its lag
+            # polynomials by recursive prediction error: no least-squares
+            # leverage, and its information is kept in the coordinates it
+            # steps in, not as the reported coefficients' covariance.
+            "sarima",
         )
     },
 }

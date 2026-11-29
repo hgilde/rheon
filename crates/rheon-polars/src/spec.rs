@@ -2178,6 +2178,38 @@ pub enum ModelKind {
     /// Paper-cut Robust Random Cut Forest anomaly detector (`rheon_core::RandomCutForest`).
     #[serde(rename = "random_cut_forest")]
     RandomCutForest(RandomCutForestSpec),
+    /// A seasonal ARIMA model with exogenous regressors per target,
+    /// SARIMAX, its parameters estimated online (`rheon_core::Sarima` with
+    /// `estimate` on): a buffered start fitted by conditional likelihood and
+    /// gated on its standard errors, then recursive prediction error. Per
+    /// target, the one-slot prediction; the parameters, statsmodels' order,
+    /// in `coef`. No decay.
+    #[serde(rename = "sarima")]
+    Sarima {
+        /// `(p, d, q)`.
+        order: [usize; 3],
+        /// `(P, D, Q, s)`; absent is no season.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        seasonal_order: Option<[usize; 4]>,
+        /// `SARIMAX`'s stationarity transform; absent is on.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        enforce_stationarity: Option<bool>,
+        /// `SARIMAX`'s invertibility transform; absent is on.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        enforce_invertibility: Option<bool>,
+        /// The largest standard error a start is accepted with; absent is
+        /// 0.1.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        se_bound: Option<f64>,
+        /// Clock units a slot: a number of the clock column's units, or a
+        /// duration on a temporal clock; absent is 1.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        spacing: Option<Span>,
+        /// The bytes a group's state may hold, the start's buffer included.
+        /// Default 256 KB, at most 64 MiB.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        max_state_bytes: Option<u64>,
+    },
 }
 
 /// One term of a `power_variation` spec: its name, which names its fields
@@ -2965,13 +2997,11 @@ impl Spec {
         self.m() * self.forecast_kinds().len() * self.forecast_labels().len()
     }
 
-    /// Decay values, one per half-life grid entry (one model instance each).
-    pub fn decays(&self) -> Result<Vec<(String, Decay)>, String> {
-        // A model that takes no decay has one undecayed instance whatever
-        // `half_life` or `lam` hold: its own check refuses either given, and
-        // a second refusal here, of their values, would ask the reader to
-        // fix a setting the first tells them to leave out.
-        let decays_nothing = match &self.model {
+    /// Whether this spec's model takes no decay: its fit weighs every row
+    /// it has learned alike (or forgets by a rule of its own), whatever
+    /// `half_life` or `lam` hold.
+    pub fn decays_nothing(&self) -> bool {
+        match &self.model {
             ModelKind::SeqTest { .. }
             | ModelKind::Rcov { .. }
             | ModelKind::Bocpd { .. }
@@ -2981,11 +3011,20 @@ impl Spec {
             | ModelKind::HoeffdingTreeClassifier(_)
             | ModelKind::HoeffdingTreeRegressor(_)
             | ModelKind::HalfSpaceTrees(_)
+            | ModelKind::Sarima { .. }
             | ModelKind::RandomCutForest(_) => true,
             ModelKind::CorrChange { scalar, .. } => !scalar.unwrap_or(false),
             _ => false,
-        };
-        if decays_nothing {
+        }
+    }
+
+    /// Decay values, one per half-life grid entry (one model instance each).
+    pub fn decays(&self) -> Result<Vec<(String, Decay)>, String> {
+        // A model that takes no decay has one undecayed instance whatever
+        // `half_life` or `lam` hold: its own check refuses either given, and
+        // a second refusal here, of their values, would ask the reader to
+        // fix a setting the first tells them to leave out.
+        if self.decays_nothing() {
             return Ok(vec![(String::new(), Decay::Halflife(f64::INFINITY))]);
         }
         match (&self.half_life, self.lam) {
@@ -3232,6 +3271,9 @@ impl Spec {
             ModelKind::Bandit(_) | ModelKind::HalfSpaceTrees(_) | ModelKind::RandomCutForest(_) => {
                 0.0
             }
+            // The start is the gate: nothing is reported before its fit is
+            // accepted, which waits on Kish's count and the standard errors.
+            ModelKind::Sarima { .. } => 0.0,
             // The noise gate is this model's readiness gate
             // (docs/WARMUP-AND-CONVERGENCE.md §2.1): `max_error_inflation`
             // tracks the model where a count of weight cannot, and the
@@ -3860,8 +3902,12 @@ impl Spec {
                     columns_counted(self.features.len())
                 ));
             }
-        } else if matches!(self.model, ModelKind::Ar { .. } | ModelKind::VectorAr(_)) {
-            // Features are optional: a pure autoregression has none.
+        } else if matches!(
+            self.model,
+            ModelKind::Ar { .. } | ModelKind::VectorAr(_) | ModelKind::Sarima { .. }
+        ) {
+            // Features are optional: a pure autoregression has none, and
+            // `sarima`'s are its exogenous regressors.
         } else if matches!(self.model, ModelKind::Isotonic { .. }) {
             if self.features.len() != 1 {
                 columns_missing = self.features.is_empty();
@@ -4143,7 +4189,8 @@ impl Spec {
                     | ModelKind::Audit { .. }
                     | ModelKind::Garch { .. }
                     | ModelKind::HalfSpaceTrees(_)
-                    | ModelKind::RandomCutForest(_) => false,
+                    | ModelKind::RandomCutForest(_)
+                    | ModelKind::Sarima { .. } => false,
                     ModelKind::CorrChange { scalar, .. } => scalar.unwrap_or(false),
                     _ => true,
                 };
@@ -4216,6 +4263,10 @@ impl Spec {
                 ModelKind::Sgd { .. } | ModelKind::Pa { .. } | ModelKind::Ftrl { .. } => {
                     "a gradient fit keeps no second moments of the features to read a covariance \
                      from"
+                }
+                ModelKind::Sarima { .. } => {
+                    "its recursion keeps its parameters' information in the coordinates it \
+                     steps in, not their covariance in the reported ones"
                 }
                 _ => "it keeps no covariance of its coefficients",
             };

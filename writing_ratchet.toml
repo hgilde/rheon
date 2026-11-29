@@ -707,6 +707,7 @@ reason = "_RELATIVE_REMOVED, the module's constant shared with po.target, ends i
 "remedy" = 2
 
 [messages."crates/rheon-core/src/run_length.rs"]
+[messages."crates/rheon-core/src/sarima.rs"]
 
 [messages."crates/rheon-core/src/spectral.rs"]
 
@@ -878,6 +879,8 @@ reason = "_RELATIVE_REMOVED, the module's constant shared with po.target, ends i
 
 [docstrings."python/rheon/_spec_realized.py"]
 
+[docstrings."python/rheon/_spec_sarima.py"]
+
 [docstrings."python/rheon/_spec_tdigest.py"]
 
 [docstrings."python/rheon/_spec_tree.py"]
@@ -975,6 +978,7 @@ reason = "_RELATIVE_REMOVED, the module's constant shared with po.target, ends i
 [vocabulary."crates/rheon-core/src/root.rs#messages"]
 
 [vocabulary."crates/rheon-core/src/run_length.rs#messages"]
+[vocabulary."crates/rheon-core/src/sarima.rs#messages"]
 
 [vocabulary."crates/rheon-core/src/spectral.rs#messages"]
 
@@ -1118,6 +1122,8 @@ reason = "_RELATIVE_REMOVED, the module's constant shared with po.target, ends i
 [vocabulary."python/rheon/_spec_power_variation.py#messages"]
 
 [vocabulary."python/rheon/_spec_realized.py#docstrings"]
+
+[vocabulary."python/rheon/_spec_sarima.py#docstrings"]
 
 [vocabulary."python/rheon/_spec_tdigest.py#docstrings"]
 

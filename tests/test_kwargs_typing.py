@@ -33,6 +33,7 @@ BUILDERS = [
     "ar",
     "spectral",
     "vector_ar",
+    "sarima",
     "bocpd",
     "corrchange",
     "deco",

@@ -1261,6 +1261,17 @@ fn every_kind_refuses_or_loads_corruption(prefix_step: usize, flip_step: usize) 
             r#"["x0", "x1"]"#,
             false,
         ),
+        // Its starts accepted under a loose bound, its runs stepping.
+        (
+            "sarima",
+            // The bound loose: this checks the plumbing, not the accuracy, which the oracle tests
+            // hold at the default se_bound.
+            r#"{"type": "sarima", "order": [1, 0, 1], "seasonal_order": [1, 0, 0, 4],
+                "se_bound": 1000.0}"#,
+            r#"["y"]"#,
+            r#"["x0"]"#,
+            false,
+        ),
     ];
     let mut seen = Vec::new();
     for &(kind, model, targets, features, half_life) in kinds {

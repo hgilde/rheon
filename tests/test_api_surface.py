@@ -469,6 +469,10 @@ def describe_api(cli: Path | None = None) -> str:
             ),
         ),
         (
+            "sarima",
+            dict(targets=["y", "z"], features=["x0"], order=(1, 0, 1), seasonal_order=(1, 0, 0, 4)),
+        ),
+        (
             "deco blocked",
             dict(
                 features=["x0", "x1", "x2", "x3"],

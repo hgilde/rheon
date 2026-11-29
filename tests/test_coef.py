@@ -175,6 +175,18 @@ COEF_SPECS = [
     # Every target's lags in every equation, the features first.
     rp.spec.vector_ar("m", targets=["y", "y2"], features=["x1", "x2"], lags=2, half_life=30),
     rp.spec.bandit("m", features=["x1", "x2"], arm="c", arms=["a", "b"], reward="y", half_life=30),
+    # Each target a seasonal ARMA with the features as regressors; the bound
+    # loose enough that both starts open in 200 rows.
+    rp.spec.sarima(
+        "m",
+        targets=["y", "y2"],
+        features=["x1", "x2"],
+        order=(1, 0, 0),
+        seasonal_order=(0, 0, 1, 4),
+        # The bound loose: this checks the plumbing, not the accuracy, which the oracle tests hold
+        # at the default se_bound.
+        se_bound=1e3,
+    ),
 ]
 
 

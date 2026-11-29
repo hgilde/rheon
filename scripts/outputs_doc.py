@@ -54,6 +54,7 @@ FAMILIES: dict[str, tuple[str, ...]] = {
         "krls",
         "vector_ar",
         "hoeffding_tree_regressor",
+        "sarima",
     ),
     "Moments and correlation": (
         "ew_cov",

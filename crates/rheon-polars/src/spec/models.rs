@@ -1294,6 +1294,31 @@ impl Spec {
             ModelKind::HoeffdingTreeRegressor(_) => {
                 crate::spec::tree::validate_hoeffding_tree_regressor(self, decay_key, no);
             }
+            // No decay: the estimate weighs every row it learned. Every
+            // other value is the model's own to check, here at the call,
+            // where the state's size against its cap is known too.
+            ModelKind::Sarima { .. } => {
+                if self.half_life.is_some() || self.lam.is_some() {
+                    no.refuse(format!(
+                        "spec {:?}: {decay_key} does not apply to sarima, whose estimate \
+                     weighs every row it has learned. Leave {decay_key} out.",
+                        self.name
+                    ));
+                }
+                // As `ar`'s: a row learned under an embargo reads lags one
+                // slot back, a row predicted the last values learned.
+                if self.embargo.is_some() {
+                    no.refuse(format!(
+                        "spec {:?}: embargo does not apply to sarima, whose lags are the \
+                     target's last slots: under a delay the rows it predicts would read older \
+                     lags than the rows it learns from. Leave embargo out.",
+                        self.name
+                    ));
+                }
+                no.take(crate::stream::sarima_cfg(self).map(|_| ()).map_err(|e| {
+                    format!("spec {:?}: {}", self.name, e.trim_start_matches("sarima: "))
+                }));
+            }
             ModelKind::Ar { .. } => {
                 // A late target joins the lags late: a row learned under an
                 // embargo reads lags one row back, but a row predicted reads
@@ -2857,6 +2882,32 @@ impl Spec {
                 }
                 (None, None) => {}
             }
+        }
+        // `break_wald`'s twin fits are at the breaks' memory and at four
+        // times it. Beside a model that decays nothing, that memory is the
+        // fit's unless `breaks_half_life` gives one, so both fits would read
+        // the whole stream and the field would be null on every row:
+        // refused rather than written null, as the feature health is. (A
+        // half-life of inf the spec chose keeps its CUSUMs, which forget
+        // nothing by design.)
+        if self.emit_breaks
+            && self.decays_nothing()
+            && !self.model.predicts_no_target()
+            && !self.breaks_half_life.as_ref().is_some_and(|m| {
+                let d = self.diagnostic_decay_of(Some(m), Decay::Halflife(f64::INFINITY), 1);
+                match d {
+                    Decay::Halflife(h) => h.is_finite(),
+                    Decay::Lam(l) => l < 1.0,
+                }
+            })
+        {
+            no.refuse(format!(
+                "spec {name:?}: emit_breaks's break_wald compares a fit of the target at its \
+                 memory with one at four times that memory, but {} decays nothing, so without \
+                 a finite breaks_half_life both read the whole stream and break_wald would be \
+                 null on every row. Set breaks_half_life to a finite value.",
+                self.model.kind_name()
+            ));
         }
         // Both choose across a target's slots, and one slot leaves nothing to
         // choose: `emit_averaged` there was the slot's own prediction under
