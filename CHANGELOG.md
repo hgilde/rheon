@@ -1859,9 +1859,17 @@ model that only the new build has is listed as an addition and passes.
   a quarter of it from 54; on a stream with runs of 40 null rows, a window
   of 120 half-lives read a mean a quarter of the largest value off, and
   null on 20 rows with a value in the window, and a window of 15 half-lives
-  read 4e-13 off. Under a finite half-life the mass is now the interval's
-  own, discounted from its near end: `λ^(T − b) M(b − a)` looking back and
-  `λ^(a − T) M(b − a)` ahead. With no decay it is the length, as it was. A
+  read 4e-13 off. Under a finite half-life the mass is now taken with no
+  subtraction of near-equal numbers. Looking back it is taken from the
+  interval's far end: `λ^(T − a) (h / ln 2) expm1(u)`, `u = (b − a) ln 2 /
+  h`, for an interval shorter than a half-life, and `(h / ln 2)(λ^(T − b) −
+  λ^(T − a))`, where the first term is at least twice the second, for a
+  longer one. A window's cut reads its oldest value's interval at the
+  window's far edge, whose distance from the row is the window up to
+  rounding and is kept between rows, so a row makes one libm call, as it
+  did before the fix. Looking ahead the mass is the interval's own,
+  discounted from its near end, `λ^(a − T) M(b − a)`. With no decay it is
+  the length, as it was. A
   mean looking ahead is read where its sums are anchored, at the first row
   in the window with a value: discounted to the row at its close, values
   more than 1074 half-lives ahead weighed 0 and the mean was null. The two
@@ -1871,7 +1879,14 @@ model that only the new build has is listed as an addition and passes.
   10, 2.5e6 at 20 and all of the mass from 54; the product is 2 ulps off to
   one half-life, 20 at 54 and 430 at 1,000 (its exponent `d / h` is rounded
   once), and in no draw more than 4 ulps further off than the difference.
-  Through `with_windows`, over eight operators, half-lives of 0.5, 4, 50 and
+  The form from the far end against 60-digit arithmetic, over half-lives
+  from `1e-3` to `1e6`, windows from `1e-6` to 1,000 half-lives and
+  intervals from `1e-9` of the window to all of it (4,000 draws a window
+  length): a relative error of at most 4.5e-16 to one half-life, 1.6e-15 at
+  10, 6.0e-15 at 54, 1.2e-14 at 100, 7.3e-14 at 500 and 8.2e-14 at 1,000,
+  where the product from the near end is 4.6e-16, 1.4e-15, 6.0e-15,
+  9.4e-15, 5.3e-14 and 8.2e-14: at most 1.4 times its error, the
+  exponent's own rounding in both. Through `with_windows`, over eight operators, half-lives of 0.5, 4, 50 and
   none, windows of 7, 60 and 400 clock units and every `closed`: the
   largest error was 0.31 of the largest value and is 9.5e-15, one cell of
   the 96 is further off than before (9.0e-16 to 1.8e-15), and 104 rows null
@@ -3509,13 +3524,28 @@ model that only the new build has is listed as an addition and passes.
   the runs' spread. No budget case runs these links (`glm_k20` is a
   Poisson). No state grows. Not timed on x86-64.
 
-- **A windowed mean costs one more `exp2` a row on an irregular clock**
-  (review 2026-11-23, WIN-1), for a window that keeps its values'
-  proportions however far it is read from them. The oldest held value's
-  mass inside the window was two masses, one of a distance that repeats
-  (the window's length) and is kept between rows; it is a discount and a
-  mass, neither of which repeats unless the clock's steps do. Measured on
-  macOS arm64 (release, load 5, 1,000,000 rows, half-life 5 over a window
+- **A windowed mean keeps its values' proportions however far it is read
+  from them at the cost it had before** (review 2026-11-23, WIN-1; the
+  trade-off review of 2026-11-29, item 1). The oldest held value's mass
+  inside the window was two masses, one of a distance that repeats (the
+  window's length) and is kept between rows. The fix first took it as a
+  discount and a mass, neither of which repeats unless the clock's steps
+  do: one more libm call a row, 1.095 and 1.101 times the time of the
+  build before on x86-64 for grouped windowed means over 100 groups, in two
+  code layouts (a copy of the build before, 0.98 and 1.00). It is now taken
+  from the window's far edge, whose discount is kept between rows in the
+  four-entry table that held the window's mass, so a row makes one
+  `expm1` or one `exp2`, as before the fix. Measured on macOS arm64
+  (release, `winbench`: a datetime clock with exponential steps of mean
+  0.5 s, a window of 60 s, a half-life of 5 s, one mean, 1,000,000 rows
+  over 100 groups; six alternations of this build, the build before and a
+  copy of the build before, median of the best of five runs each, load 5):
+  75.3 to 74.3 ns a row, 0.987 (the copy 1.022); instructions retired, from
+  the difference of runs of one and three passes, 1,913 to 1,864 a row
+  (−49). On one group, an irregular clock 1,895 to 1,837, a standard
+  deviation 2,547 to 2,492, 30% null rows 1,950 to 1,894, a regular clock
+  1,458 to 1,462, and a mean looking ahead (unchanged) 1,799 to 1,797. The
+  first form against the build before the fix, on macOS arm64 (release, load 5, 1,000,000 rows, half-life 5 over a window
   of 60, best of 12 runs alternated with the build before, and the same
   alternation of one binary with its copy beside each): a mean on an
   irregular clock 86.5 to 88.4 ns a row, 1.022 (identical binary 0.993); on
@@ -3528,8 +3558,8 @@ model that only the new build has is listed as an addition and passes.
   the mean on an irregular clock (+54), 2,045 to 2,050 on a regular one,
   2,759 to 2,810 for the deviation, and 2,640 to 2,623 for the mean looking
   ahead, which takes one `exp2` fewer at its close. No state grows: the two
-  new memo slots (16 bytes a queue each) are not written to a state. Not
-  timed on x86-64.
+  new memo slots (16 bytes a queue each) are not written to a state. The
+  form from the far edge is not yet timed on x86-64.
 - **A `hawkes` window's step costs about 1% to 3% more a row** for keeping
   its gaps and counting each node's events (the two fixes above), 8 bytes
   a group in the saved state and 4 bytes a node in memory. Measured on
