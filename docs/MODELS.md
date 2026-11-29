@@ -2273,6 +2273,21 @@ root in `(η, ln y]` of the row's own penalized deviance, and none of those
 seeds runs away. Rows it does not fire on take the step unchanged. It is a
 floor, not a remedy: the refit, or a cap, is what makes the fit accurate.
 
+**`max_step = 1` after the refit bounds each row's influence.** By default
+nothing caps a step once the refit has run, so the fit stays the recursion
+a batch GLM computes. Under the log link a row moves its own `η` by its
+leverage times `y/μ − 1`, and the refit commits only with every leverage at
+most 1/16, so a cap of 1 binds only on a target about 17 or more times its
+mean. On 20 seeded calm streams of 4,000 rows it changed no prediction,
+Poisson or Gamma, and it followed a twentyfold shift of the mean as fast.
+After one target 1000 times its draw it cut the mean error of `log μ` over
+the next 200 rows from 1.08 to 0.32 (Poisson) and from 0.95 to 0.32
+(Gamma). Against the batch fit of the rows given, outlier included, it
+was farther for the Poisson (24 standard errors at 4,000 rows, against 15
+uncapped) and nearer for the Gamma (0.86 against 2.6), and the cap nearest
+that fit was 1 or 2 for the Gamma and 2 or 4 for the Poisson. It changes
+what is estimated, so it is an option and not the default.
+
 **The spans.** `half_life`, `gap_cap` and `refit_span` take a number (rows,
 with no clock) or a clock duration, as every spec's do. `refit_rows` counts
 rows of positive weight. `refit_span` is the same refit over a span of the

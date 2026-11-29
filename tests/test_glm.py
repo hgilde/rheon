@@ -342,3 +342,31 @@ def test_a_glms_mean_checks_hold_their_level_on_an_exact_fit():
     out = out[1000:]
     assert (out["calibration_wald_y"] > 5.991).mean() < 0.1
     assert (out["cusum_y"].abs() > 1.96).mean() < 0.1
+
+
+@pytest.mark.parametrize("family", ["poisson", "gamma"])
+def test_a_cap_of_1_after_the_refit_is_free_on_calm_rows_and_bounds_a_far_target(family):
+    # PLAN 584-tr (review item 2a): the docstring's *A cap after the refit*.
+    # After the default refit no calm row moves its own eta by 1, so
+    # max_step=1 changes no prediction; one target 1000 times its draw is
+    # held, and the predictions after it stay nearer the truth.
+    beta = np.array([0.5, 0.3, -0.2, 0.1])
+    for seed in range(3):
+        rng = np.random.default_rng(seed)
+        x = rng.standard_normal((4000, 3))
+        mu = np.exp(beta[0] + x @ beta[1:])
+        y = rng.poisson(mu).astype(float) if family == "poisson" else rng.gamma(2.0, mu / 2.0)
+        frame = pl.DataFrame({"x0": x[:, 0], "x1": x[:, 1], "x2": x[:, 2], "y": y})
+
+        def pred(frame, **kw):
+            out = rp.ModelBank([spec(family=family, link="log", **kw)]).fit_predict(frame)
+            return out["m"].struct.field("pred_y").to_numpy()
+
+        assert np.array_equal(pred(frame), pred(frame, max_step=1.0), equal_nan=True), seed
+        y[2000] = max(y[2000], mu[2000]) * 1000.0
+        frame = frame.with_columns(pl.Series("y", y))
+        err = [
+            np.mean(np.abs(np.log(p[2001:2201] / mu[2001:2201])))
+            for p in (pred(frame), pred(frame, max_step=1.0))
+        ]
+        assert err[1] < err[0], (seed, err)

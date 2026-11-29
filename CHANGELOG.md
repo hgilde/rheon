@@ -3355,6 +3355,15 @@ model that only the new build has is listed as an addition and passes.
 
 ### Tests and documents
 
+- `glm`'s docstring and the models guide say what `max_step=1` does after
+  the refit, which by default caps nothing (PLAN 584-tr, review item 2a): it
+  bounds each row's influence, binding only on a target about 17 or more
+  times its mean, so it changed no prediction on 20 calm streams of 4,000
+  rows and cut the error after a target 1000 times its draw by about two
+  thirds. It moves the fit nearer the batch fit of the rows given for the
+  Gamma and farther for the Poisson, with a best value that differs by
+  family, so it stays an option, not the default. A test holds the calm
+  rows unchanged and the far target bounded.
 - The release comparison now starts `garch` and `dcc`, on returns
   whose variance and correlation move, where on the linear targets it fed
   them every output was null; it resets `garch` and `hawkes` after a step
