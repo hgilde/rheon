@@ -1945,6 +1945,14 @@ mod generated {
         }
 
         #[test]
+        fn sarima(rows in stream(2, false), split in 0usize..60, estimated in proptest::bool::ANY) {
+            contract(|| {
+                let c = if estimated { sarima_estimated_cfg() } else { sarima_cfg() };
+                Sarima::new(c).unwrap()
+            }, &rows, split)?;
+        }
+
+        #[test]
         fn half_space_trees(rows in stream(0, false), split in 0usize..60) {
             contract(|| HalfSpaceTrees::new(half_space_trees_cfg()).unwrap(), &rows, split)?;
         }

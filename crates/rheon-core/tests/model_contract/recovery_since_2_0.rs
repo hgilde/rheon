@@ -108,6 +108,15 @@ fn ar_recovers_from_bounded_extremes() {
     recovers_from_bounded_extremes(|| Ar::new(ar_cfg()).unwrap(), 2, Recovery::Twin(1e-6));
 }
 
+/// `sarima` decays nothing, so a bound row stays in what it keeps (its
+/// rings and its filter's state): held to finite predictions and an `n_eff`,
+/// and a state that restores as itself, at fixed parameters and estimated.
+#[test]
+fn sarima_recovers_from_bounded_extremes() {
+    stays_finite_over(&bounded_script(2), || Sarima::new(sarima_cfg()).unwrap());
+    stays_finite_over(&bounded_script(2), || Sarima::new(sarima_estimated_cfg()).unwrap());
+}
+
 #[test]
 fn spectral_recovers_from_bounded_extremes() {
     recovers_from_bounded_extremes(|| Spectral::new(spectral_cfg()).unwrap(), 2, Recovery::Twin(1e-6));
