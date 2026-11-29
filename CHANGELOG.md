@@ -3373,6 +3373,21 @@ model that only the new build has is listed as an addition and passes.
 
 ### Performance
 
+- **The per-group step-back policy costs the bank about 2% a row** of
+  `seqtest`, the cheapest model, in CI's Linux instruction counts: +2.4% on
+  one group, +2.3% on 1,000 (`bank_seqtest`, `bank_seqtest_groups`). The
+  row plan carries whether a row is a stale step back, the clock's advance
+  reports a skipped step back beside its reset, and the removed-time bound
+  and a weight-0 row's plan each read the policy. `Bars::feed` paid 13%
+  for the same policy, a second lookup of the row's group and the policy's
+  checks on every row; it now looks its group up once and reaches the
+  checks only on a step back, in a method of its own (on arm64 the block
+  went from 2.01 to 1.67 million instructions, against 1.73 before the
+  policy; 2.88 to 2.49 on 100 groups, against 2.54). The window
+  operators' clock steps compare the clocks only where a policy acts on a
+  step back, and the Hoeffding trees read their leaves for a capped one
+  only on a row count the recheck interval can divide.
+
 - **`vector_ar`'s `coef` and `se_coef` memory budgets rise from 8.125 to
   129.629 and 131.5275 bytes a row, a correction and no growth.** The
   memory workload's `z` target was a constant (the GARCH loop that builds the
