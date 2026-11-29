@@ -3325,6 +3325,17 @@ model that only the new build has is listed as an addition and passes.
 
 ### Performance
 
+- **`vector_ar`'s `coef` and `se_coef` memory budgets rise from 8.125 to
+  129.629 and 131.5275 bytes a row, a correction and no growth.** The
+  memory workload's `z` target was a constant (the GARCH loop that builds the
+  stream reassigned the name), which is collinear with the intercept, so the
+  model's Gram was singular, every row was `not_identified` and both lists
+  were null on every row, which a budget of 8.125 (the offsets and the
+  validity) recorded. With `z` varying the model learns, and a row carries
+  16 coefficients of 8 bytes, null only on the 5.1% of rows that are skipped
+  or withheld. The workload now refuses a model whose `coef` is null on half
+  its rows, so a budget cannot again measure an empty field.
+
 - **Wave W14-15's per-row costs, each the price of a fix or a feature, in
   CI's Linux instruction counts against 13f5ffe4.** The review's guards for
   a history the decay all but forgot cost 1% to 5% a row (`ewridge` +4.3%

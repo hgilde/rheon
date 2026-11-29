@@ -656,6 +656,21 @@ def measure_fields() -> dict[str, float]:
             df = returns if name in GARCH_TARGETS else frame
             result = rp.ModelBank([built[r] for r in reads] + [built[name]]).fit_predict(df)
             col = result[name]
+            # A budget is the size of what the model emits, so a stream the
+            # model cannot learn from (every row withheld) measures an empty
+            # field: `vector_ar`'s `coef` was budgeted at 8.125 bytes a row,
+            # a list that is null on every row, because the workload's `z`
+            # was a constant (the GARCH loop below once reassigned the name),
+            # which is collinear with the intercept, so its Gram was singular
+            # on every platform and every row was `not_identified`. Every
+            # model with a `coef` learns here: at most a quarter of its rows
+            # are null (zero weights, null targets and features, the start).
+            if "coef" in col.struct.fields:
+                empty = col.struct.field("coef").is_null().mean()
+                assert empty < 0.5, (
+                    f"{name}: coef is null on {empty:.0%} of the rows, so its budget would "
+                    "measure an empty field; make the workload one the model can learn from"
+                )
             for field in col.struct.fields:
                 size = col.struct.field(field).estimated_size()
                 out[f"memory.{name}.{field}"] = size / df.height

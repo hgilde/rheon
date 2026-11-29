@@ -1981,7 +1981,7 @@ calibration_wald_y = { budget = 8.125 }
 calibration_wald_z = { budget = 8.125 }
 causality0_p = { budget = 8.125 }
 causality0_stat = { budget = 8.125 }
-coef = { budget = 8.125 }
+coef = { budget = 129.629 }
 coverage_y = { budget = 8.125 }
 coverage_z = { budget = 8.125 }
 cusum_sq_y = { budget = 8.125 }
@@ -2018,7 +2018,7 @@ ramsey_reset_z = { budget = 8.125 }
 resid_y = { budget = 8.125 }
 resid_z = { budget = 8.125 }
 scored_clock = { budget = 8.125 }
-se_coef = { budget = 8.125 }
+se_coef = { budget = 131.5275 }
 settled_frac = { budget = 8.125 }
 sigma_y = { budget = 8.125 }
 sigma_z = { budget = 8.125 }
@@ -2634,6 +2634,22 @@ to = 2255740
 date = 2026-11-25
 reason = "PLAN 568 (73665942, emit_target_weight) on the bank's per-row path, +0.81%; the merges 49-61 of 9dc4d2ec's first-parent line (489/490 seasonal, 495 vector_ar, 496 the fixed-lag smoother, JSON-NaN), measured together because the merges between them do not compile until 38daeca8: the bank's per-row smoother checks (inst.o_smoothed) and VectorAr's arms in AnyModel, ModelState and Extra, and ewridge's solve counter, +0.69%; 488 (cc4c8b74) +0.67%; HAWKES-7 (beb638f5) +0.47%; 559 (16200192) +0.43%; traced by CI's Linux Valgrind counts (measuring Budgets runs on vm/budgets-bisect-*) at each first-parent merge from 13f5ffe4, the last passing Budgets run on main, to 9dc4d2ec. A recovery (the branch hoisted out of the loops, the rare path cold) is left for the profiling pass (task 586)"
 changelog = "The bank pays under 1% a row for each of the target-weight field, `ets`, the `hawkes` window fix, `vector_ar` and the fixed-lag smoother"
+
+[[raised]]
+key = "memory.vector_ar.coef"
+from = 8.125
+to = 129.629
+date = 2026-11-29
+reason = "not a growth: the budget was measured on a workload whose z was a constant (stream()'s GARCH loop reassigned the name; fixed in 075759d6), which is collinear with vector_ar's intercept, so its Gram was singular on every platform, every row was not_identified and the list was null on every row (8.125 bytes a row, the offsets and the validity). On the stream with z varying the model learns: 16 coefficients of 8 bytes on the 94.9% of rows that are not skipped or withheld, plus the offsets and validity, 129.629 bytes a row (se_coef 131.5275, the same terms and their standard errors); the bytes are the data's and the model's count, the same on every platform. Checked on the old stream, where it measured 8.125 again"
+changelog = "`vector_ar`'s `coef` and `se_coef` memory budgets"
+
+[[raised]]
+key = "memory.vector_ar.se_coef"
+from = 8.125
+to = 131.5275
+date = 2026-11-29
+reason = "not a growth: the budget was measured on a workload whose z was a constant (stream()'s GARCH loop reassigned the name; fixed in 075759d6), which is collinear with vector_ar's intercept, so its Gram was singular on every platform, every row was not_identified and the list was null on every row (8.125 bytes a row, the offsets and the validity). On the stream with z varying the model learns: 16 coefficients of 8 bytes on the 94.9% of rows that are not skipped or withheld, plus the offsets and validity, 129.629 bytes a row (se_coef 131.5275, the same terms and their standard errors); the bytes are the data's and the model's count, the same on every platform. Checked on the old stream, where it measured 8.125 again"
+changelog = "`vector_ar`'s `coef` and `se_coef` memory budgets"
 
 [[signoff]]
 key = "instructions.clock_temporal"
