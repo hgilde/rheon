@@ -99,6 +99,7 @@ FAMILIES: tuple[Family, ...] = (
                 "glm",
                 "holt",
                 "ar",
+                "sarima",
                 "isotonic",
                 "krls",
                 "vector_ar",
