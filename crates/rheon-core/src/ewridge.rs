@@ -1786,13 +1786,17 @@ impl EwRidge {
                         }
                     }
                     let is_intercept = |pos: usize| self.cfg.fit_intercept && pos == 0;
-                    if has_feature_sets || sup0.len() != k_total {
-                        sup0.clear();
-                        sup0.resize(k_total, f64::NAN);
-                        for (pos, &zi) in zidx.iter().enumerate() {
-                            if !is_intercept(pos) {
-                                sup0[zi] = 0.0;
-                            }
+                    // Written whole on every solve. The list is the thread's
+                    // (`SOLVE_BUFS`), so one of the same length can be another
+                    // model's -- an intercept where this one has a feature --
+                    // or this model's for another `zidx`: a test of its length
+                    // once kept those and gave the same rows another state on
+                    // another thread.
+                    sup0.clear();
+                    sup0.resize(k_total, f64::NAN);
+                    for (pos, &zi) in zidx.iter().enumerate() {
+                        if !is_intercept(pos) {
+                            sup0[zi] = 0.0;
                         }
                     }
                     let edf0 = solved
