@@ -649,3 +649,69 @@ fn a_spec_whose_models_restart_keeps_each_reservation() {
     feed(&mut bank, &df, df.height());
     assert_eq!(given_up(&bank), vec![0, 2, 2, 2, 2]);
 }
+
+/// Groups that arrive and leave at drawn times, under a budget of two
+/// groups' reservations: which refit, and every output, are the same in one
+/// chunk, in chunks of 1, 2, 3, 17 and 64 rows, and across a save at a
+/// drawn row. Each stream draws when each group arrives and how long its rows
+/// last, so refits run at rows no test chose.
+#[test]
+fn drawn_arrivals_admit_the_same_groups_at_every_chunking() {
+    // The seeds where more than the two groups the budget holds at once
+    // refit: a reservation came back and was taken.
+    let mut returned = 0;
+    for seed in 0..12u64 {
+        let mut s = seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1;
+        let mut draw = move |n: u64| {
+            s ^= s << 13;
+            s ^= s >> 7;
+            s ^= s << 17;
+            s % n
+        };
+        // 12 groups, each live for 40 to 120 rows from a drawn start, rows
+        // dealt among the live ones.
+        let starts: Vec<u64> = (0..12).map(|g| g * 25 + draw(30)).collect();
+        let lives: Vec<u64> = (0..12).map(|_| 40 + draw(80)).collect();
+        let mut rows = Vec::new();
+        let mut left = lives.clone();
+        let mut t = 0u64;
+        while left.iter().any(|&l| l > 0) && t < 2000 {
+            let live: Vec<usize> = (0..12).filter(|&g| starts[g] <= t && left[g] > 0).collect();
+            if let Some(&g) = live.get(draw(live.len().max(1) as u64) as usize) {
+                rows.push(g as i64);
+                left[g] -= 1;
+            }
+            t += 1;
+        }
+        let df = sequence(&rows);
+        let budget = "0.042"; // two groups of 21,600 bytes, not three
+        let mut one = Bank::new(vec![spec(budget, 50)]).unwrap();
+        let whole = feed(&mut one, &df, df.height());
+        let counts = given_up(&one);
+        returned += usize::from(counts.iter().filter(|&&c| c == 0).count() > 2);
+        for chunk in [1, 2, 3, 17, 64] {
+            let mut b = Bank::new(vec![spec(budget, 50)]).unwrap();
+            assert!(
+                feed(&mut b, &df, chunk).equals_missing(&whole),
+                "seed {seed}, chunks of {chunk}"
+            );
+            assert_eq!(given_up(&b), counts, "seed {seed}, chunks of {chunk}");
+        }
+        let cut = 1 + draw(df.height() as u64 - 2) as usize;
+        let mut a = Bank::new(vec![spec(budget, 50)]).unwrap();
+        let mut got = feed(&mut a, &df.slice(0, cut), 7);
+        let mut b = Bank::load_bytes(&a.save_bytes().unwrap(), Some(&[spec(budget, 50)])).unwrap();
+        let rest = df.height() - cut;
+        got.vstack_mut(&feed(&mut b, &df.slice(cut as i64, rest), 13))
+            .unwrap();
+        assert!(
+            got.equals_missing(&whole),
+            "seed {seed}, saved at row {cut}"
+        );
+        assert_eq!(given_up(&b), counts, "seed {seed}, saved at row {cut}");
+    }
+    assert!(
+        returned >= 6,
+        "only {returned} of 12 seeds returned a reservation"
+    );
+}
