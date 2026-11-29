@@ -2372,17 +2372,17 @@ pub(crate) fn shrinkage_of(
                         ));
                     }
                     let mut packed = Vec::with_capacity(k * (k + 1) / 2);
-                    for i in 0..k {
-                        for j in 0..=i {
-                            if rows[i][j] != rows[j][i] {
+                    for (i, row) in rows.iter().enumerate() {
+                        for (j, &v) in row.iter().enumerate().take(i + 1) {
+                            if v != rows[j][i] {
                                 return Err(format!(
                                     "spec {name:?}: shrinkage_target must be symmetric, but its \
-                                     entry ({i}, {j}) is {} and ({j}, {i}) is {}. Give a covariance \
+                                     entry ({i}, {j}) is {v} and ({j}, {i}) is {}. Give a covariance \
                                      matrix as the target.",
-                                    rows[i][j], rows[j][i]
+                                    rows[j][i]
                                 ));
                             }
-                            packed.push(rows[i][j]);
+                            packed.push(v);
                         }
                     }
                     Some(packed)
