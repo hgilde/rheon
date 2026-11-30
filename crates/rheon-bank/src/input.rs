@@ -31,7 +31,8 @@ impl TimeUnit {
 
 /// One column's values, borrowed from the caller, in the type they are in.
 ///
-/// Each variant is the Polars type of the same name, so a column given here
+/// Each variant is read as the Polars type it names (`F64` as `Float64`,
+/// `I32` as `Int32`, `Str` as `String`, and so on), so a column given here
 /// is read by the bank exactly as the same column of a Polars frame is: an
 /// integer group key is bucketed on its integer, an integer clock steps in
 /// integers and writes its clock fields in its own width, a `Datetime`
