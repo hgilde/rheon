@@ -5,6 +5,8 @@ members = [
     "crates/rheon-polars",
     "crates/rheon-cli",
     "crates/rheon-py",
+    # The model bank for a Rust program: plain Rust columns, no Polars type.
+    "crates/rheon-bank",
     # The instruction-count cases behind budgets.toml; ships in nothing.
     "crates/rheon-bench",
 ]

@@ -419,6 +419,41 @@ model that only the new build has is listed as an addition and passes.
 
 ### Added
 
+- **A supported Rust interface to the model bank: the `rheon-bank` crate**
+  (PLAN 591), for a Rust program that runs the bank without Python, such as
+  a live runner fed by its own parser. Two interfaces, each documented with
+  what it is tied to:
+  - **Plain Rust columns**, tied to no Polars version. A `Batch` of named
+    columns (`f64`, every integer width, `bool`, `&str`, and the integers of
+    a `Datetime` in its unit and zone, a `Date` or a `Duration`, with a
+    mask for missing values) goes to `Bank::predict`, `fit_predict` or the
+    learn-only `fit`; each spec's `Output` holds its fields as plain
+    vectors with their type and validity. `Spec::from_json` reads the JSON
+    `json.dumps` writes of a builder's dict, a bare `Infinity` included.
+    `Bank::load_bytes` and `save_bytes` read and write the state files
+    `ModelBank.save` and `load` use, byte for byte. `groups`,
+    `drop_groups`, `rows_fed`, `solve_failures`, `set_threads` and
+    `take_notices` complete it, under one `Error` with a `kind`. The batch
+    goes through the same frame adapter and the same bank calls as the
+    Python package's, so the outputs are the same to the bit: held so on a
+    realistic stream of seven model kinds, on every frozen bank state's
+    continuation, and by a Python test that continues a state saved here in
+    a Rust program and loads the state it saves back.
+  - **Arrow**, in `rheon_bank::arrow`: an `ArrowChunk` of `polars-arrow`
+    arrays and the `ArrowBank` calls `predict_arrow`, `fit_predict_arrow`
+    and `fit_predict_arrow_with`, returning one `StructArray` a spec. Its
+    types are `polars-arrow`'s at the version rheon pins, and they change
+    when that pin moves.
+  - The crate is not on crates.io; a program depends on it by git or path.
+    It is an ordinary Rust library (an rlib), linked with the Polars it pins
+    into the program; no new library is linked into the wheel or the
+    command line. On one thread, 12 banks fed 50 to 200 rows a call (126
+    on average) take 2.45 ms a poll through the plain columns, against 2.24
+    ms through Arrow arrays built beforehand: about 18 us a call, of which
+    the batch is 5, the chunk built from it 5 and the output's vectors 4
+    (`cargo run --release -p rheon-bank --example facade_overhead`, the
+    median of 600 polls, M4 Pro, load about 5).
+
 - **Wave 6 feature additions: step-back policy, basis expansion, streaming
   classification metrics, hierarchical parent priors, bounded `ewridge` QP,
   stable `FormulaTarget` wire format, and embargoed fixed-lag smoothing**
