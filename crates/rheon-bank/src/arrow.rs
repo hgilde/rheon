@@ -66,14 +66,15 @@ use crate::output::Output;
 /// formula target's boolean as [`ArrowCol::Bool`], and `ewridge`'s
 /// `coef_prior` column as [`ArrowCol::ListF64`]. A null is missing.
 ///
-/// A chunk carries no Polars type beyond its arrays, so a temporal clock
-/// given here has no unit or zone. The clock is read the same, but a
-/// spec's clock fields (`emit_clocks`) take their type from the one the
-/// bank keeps from the first batch that named it: a bank loaded from a
-/// state, or fed a [`Batch`] first, writes them in that type, and a bank
-/// that has only been fed chunks like this writes them empty. Build such a
-/// chunk from a [`Batch`] ([`ArrowBank::chunk`]), whose `Datetime` column
-/// carries its unit and zone.
+/// A chunk carries no Polars type beyond its arrays, so each clock is the
+/// type its form is: [`ArrowCol::Nanos`] a naive `Datetime("ns")`,
+/// [`ArrowCol::I64`] an `Int64`, [`ArrowCol::U64`] a `UInt64`,
+/// [`ArrowCol::F64`] a `Float64`. A bank keeps the clock type of the first
+/// call that named it, and writes its clock fields (`emit_clocks`) in it:
+/// a bank loaded from a state, or fed a [`Batch`] of a zoned or coarser
+/// `Datetime` first, goes on writing them in that type. To give a clock
+/// another unit or a zone from Arrow arrays, build the chunk from a
+/// [`Batch`] ([`ArrowBank::chunk`]), whose `Datetime` column carries both.
 #[derive(Debug)]
 pub struct ArrowChunk(pub(crate) rheon_polars::ArrowChunk);
 

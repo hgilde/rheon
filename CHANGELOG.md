@@ -429,7 +429,9 @@ model that only the new build has is listed as an addition and passes.
     mask for missing values) goes to `Bank::predict`, `fit_predict` or the
     learn-only `fit`; each spec's `Output` holds its fields as plain
     vectors with their type and validity. `Spec::from_json` reads the JSON
-    `json.dumps` writes of a builder's dict, a bare `Infinity` included.
+    `json.dumps` writes of a builder's dict, a bare `Infinity` included,
+    and the text the new `rheon.spec.to_json(spec_or_list)` writes: the JSON
+    `ModelBank` hands its native bank, an infinity as the string `"inf"`.
     `Bank::load_bytes` and `save_bytes` read and write the state files
     `ModelBank.save` and `load` use, byte for byte. `groups`,
     `drop_groups`, `rows_fed`, `solve_failures`, `set_threads` and
@@ -1602,6 +1604,16 @@ model that only the new build has is listed as an addition and passes.
   and the filter is 4.1e-15 off statsmodels at every scale.
 
 ### Fixed
+
+- **A bank fed only Rust Arrow chunks writes a nanosecond clock's fields
+  as instants** (PLAN 591). An `ArrowChunk` whose clock is
+  `ArrowCol::Nanos` names no dtype, and its clock was read as no type at
+  all, so the bank kept a number clock and wrote `scored_clock`,
+  `learned_clock` and the other clock fields as nulls. The nanoseconds are
+  now a naive `Datetime("ns")`, the fields and the state a `Datetime("ns")`
+  column of a frame gives. Only a Rust caller building chunks by hand met
+  it: the Python package and the command line read frames, whose clock
+  carries its dtype, and a bank that had kept a clock type goes on in it.
 
 - **`gmm`'s start also tells its components apart on rows its fits did not
   see** (PLAN 584; review 2026-11-29, §5). BIC and the convergence rule are

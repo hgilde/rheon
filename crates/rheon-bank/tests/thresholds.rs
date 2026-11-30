@@ -394,3 +394,104 @@ fn the_arrow_calls_give_the_plain_calls_bits() {
     .unwrap_err();
     assert_eq!(e.kind(), ErrorKind::Shape, "{e}");
 }
+
+const NANOS_CLOCK: &str = r#"{"name": "m", "model": {"type": "ewridge"}, "targets": ["y"],
+    "features": ["x"], "clock": "t", "gap_cap": "1h", "half_life": "10m", "emit_clocks": true}"#;
+
+/// A chunk of raw Arrow arrays whose clock is `ArrowCol::Nanos`.
+fn nanos_chunk(t: &[i64], x: &[f64]) -> ArrowChunk {
+    use rheon_bank::arrow::Int64Array;
+    ArrowChunk::new(
+        t.len(),
+        vec![
+            ("t", ArrowCol::Nanos(Int64Array::from_vec(t.to_vec()))),
+            ("x", ArrowCol::F64(Float64Array::from_vec(x.to_vec()))),
+            (
+                "y",
+                ArrowCol::F64(Float64Array::from_vec(x.iter().map(|v| 2.0 * v).collect())),
+            ),
+        ],
+        vec!["t", "x", "y"],
+    )
+    .unwrap()
+}
+
+/// A raw nanosecond clock is a naive `Datetime("ns")`: a bank fed only such
+/// chunks writes its clock fields as those instants, the fields and the
+/// state a `Batch` of a `Datetime("ns")` column gives. A bank that keeps
+/// another clock type -- fed a `Batch` first, or loaded from a state --
+/// writes them in that type still, as before.
+#[test]
+fn a_raw_nanosecond_clock_writes_its_clock_fields_as_instants() {
+    let t: Vec<i64> = (0..6)
+        .map(|i| 1_700_000_000_000_000_000 + i * 60_000_000_000)
+        .collect();
+    let x = [0.1, 0.4, 0.2, 0.9, 0.5, 0.3];
+    let y: Vec<f64> = x.iter().map(|v| 2.0 * v).collect();
+    let (first, then) = ((&t[..3], &x[..3]), (&t[3..], &x[3..]));
+
+    // Raw chunks only.
+    let mut raw = Bank::new(vec![spec(NANOS_CLOCK)]).unwrap();
+    let a = rheon_bank::arrow::output(
+        "m",
+        &raw.fit_predict_arrow(&nanos_chunk(first.0, first.1))
+            .unwrap()[0],
+    )
+    .unwrap();
+    let b = rheon_bank::arrow::output(
+        "m",
+        &raw.fit_predict_arrow(&nanos_chunk(then.0, then.1)).unwrap()[0],
+    )
+    .unwrap();
+    let scored = a.field("scored_clock").unwrap();
+    assert_eq!(
+        scored.dtype,
+        rheon_bank::DType::Datetime {
+            unit: TimeUnit::Nanoseconds,
+            tz: None
+        }
+    );
+    assert_eq!(scored.values, rheon_bank::Values::I64(t[..3].to_vec()));
+    assert_eq!(scored.valid, None, "every row's clock is written");
+
+    // The same rows as batches of a Datetime("ns") column.
+    let batch = |lo: usize, hi: usize| {
+        Batch::new(&[
+            Column::datetime("t", &t[lo..hi], TimeUnit::Nanoseconds, None),
+            Column::f64("x", &x[lo..hi]),
+            Column::f64("y", &y[lo..hi]),
+        ])
+        .unwrap()
+    };
+    let mut plain = Bank::new(vec![spec(NANOS_CLOCK)]).unwrap();
+    assert_eq!(plain.fit_predict(&batch(0, 3)).unwrap()[0], a);
+    assert_eq!(plain.fit_predict(&batch(3, 6)).unwrap()[0], b);
+    assert_eq!(raw.save_bytes().unwrap(), plain.save_bytes().unwrap());
+
+    // A bank that keeps a microsecond, zoned clock keeps writing it so.
+    let mut us = Bank::new(vec![spec(NANOS_CLOCK)]).unwrap();
+    let t_us: Vec<i64> = t.iter().map(|v| v / 1_000).collect();
+    us.fit_predict(
+        &Batch::new(&[
+            Column::datetime("t", &t_us[..3], TimeUnit::Microseconds, Some("UTC")),
+            Column::f64("x", &x[..3]),
+            Column::f64("y", &y[..3]),
+        ])
+        .unwrap(),
+    )
+    .unwrap();
+    let mut loaded = Bank::load_bytes(&us.save_bytes().unwrap(), None).unwrap();
+    let want = rheon_bank::DType::Datetime {
+        unit: TimeUnit::Microseconds,
+        tz: Some("UTC".into()),
+    };
+    for bank in [&mut us, &mut loaded] {
+        let out = bank
+            .fit_predict_arrow(&nanos_chunk(then.0, then.1))
+            .unwrap();
+        let out = rheon_bank::arrow::output("m", &out[0]).unwrap();
+        let scored = out.field("scored_clock").unwrap();
+        assert_eq!(scored.dtype, want);
+        assert_eq!(scored.values, rheon_bank::Values::I64(t_us[3..].to_vec()));
+    }
+}

@@ -235,6 +235,31 @@ def test_the_builders_json_makes_the_same_bank_in_rust(driver: Path, tmp_path: P
     assert report["output_fields"] == bank.output_fields
 
 
+@pytest.mark.parametrize("form", ["list", "tuple", "one"])
+def test_to_json_is_what_rust_reads(driver: Path, tmp_path: Path, form: str) -> None:
+    """``rheon.spec.to_json`` writes one spec as an object and a list or a
+    tuple as an array, an infinity as ``"inf"``: valid JSON, read by the
+    Rust program to the same bank and output fields as this package's."""
+    specs = _specs()
+    given: Any = {"list": specs, "tuple": tuple(specs), "one": specs[-1]}[form]
+    text = rp.spec.to_json(given)
+    parsed = json.loads(text)  # strict JSON: no bare Infinity
+    assert isinstance(parsed, dict if form == "one" else list)
+    assert "Infinity" not in text and '"half_life": "inf"' in text
+    bank = rp.ModelBank(specs if form != "one" else [specs[-1]])
+    report = _run(driver, tmp_path, {"specs": text, "out_state": str(tmp_path / "fresh.bin")})
+    assert (tmp_path / "fresh.bin").read_bytes() == bank.save_bytes()
+    assert report["output_fields"] == bank.output_fields
+
+
+def test_to_json_refuses_what_has_no_json_form() -> None:
+    spec = rp.spec.ewridge("m", targets=["y"], features=["x"], half_life=10.0)
+    with pytest.raises(ValueError, match="half_life"):
+        rp.spec.to_json({**spec, "half_life": float("nan")})
+    with pytest.raises(TypeError, match="set"):
+        rp.spec.to_json({**spec, "features": {"x"}})
+
+
 @pytest.mark.parametrize("threads", [None, 1])
 def test_a_saved_state_goes_on_in_rust_and_comes_back(
     driver: Path, tmp_path: Path, threads: int | None

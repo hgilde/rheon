@@ -3436,6 +3436,7 @@ dependencies = [
  "libc",
  "polars",
  "rayon",
+ "rheon-bank",
  "rheon-polars",
  "rmp-serde",
  "serde_json",

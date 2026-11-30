@@ -1342,6 +1342,7 @@ from rheon._spec import (
     sgd,
     spectral,
     tdigest,
+    to_json,
     vector_ar,
 )
 
@@ -1396,4 +1397,5 @@ __all__ = [
     "half_space_trees",
     "random_cut_forest",
     "sarima",
+    "to_json",
 ]
