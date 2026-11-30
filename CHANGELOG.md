@@ -44,6 +44,29 @@ model that only the new build has is listed as an addition and passes.
   refusal names both ways out. Held by `cusum · sqrt(r)` equal to the running
   sum of the studentized residuals before each row on `sarima`.
 
+- **`rp.ops.ewm_profile`'s harmonic variance is null where the fit has no
+  freedom left at the row's phase** (PLAN 584-tr; the trade-off review of
+  2026-11-29, item 4). With as many rows as terms, or with a phase held by
+  one row while the others' weight has decayed away, the fit passes through
+  the rows that weigh at the phase, and the variance there is 0 whatever the
+  noise: rounding decided between a read of about `1e-19` and a null, and
+  13 of 40 reads of a state fixture's stream differed between macOS and
+  Windows. The fit keeps `G₂ = Σ (w d)² z zᵀ` beside its Gram, and the
+  variance and standard deviation are null where `c(φ) = 1 − zᵀ G⁻¹ G₂ G⁻¹
+  z`, the share of the rows' noise variance the variance keeps (its mean
+  is `c(φ) σ²` under rows of equal noise: 0.6266 against `c = 0.6270` over
+  20,000 draws), is within `1e-12` of 0. On a bin's indicator basis `c` is
+  `(V1² − V2) / V1²`, so this is the bucket form's rule that a bin one row's
+  weight fills reads no variance. A rule on the row count reads two of the
+  review's four cases: four rows a third of the period apart, read at a
+  phase one of them holds, and a fourth row of weight `1e-30`, whose read
+  was `5.6e-16`. `c(φ)` is `1 − Σ aᵢ²` for the fit's weights at the phase,
+  which sum to 1, so it is below 0 where the fit reaches across a gap
+  between its rows; such a read is not 0 by construction and is kept. A
+  mean, and the bucket form, do not move. Moves: an
+  `ewm_profile` variance or standard deviation with `harmonics`, null at a
+  phase whose fit has no freedom (none was in a release).
+
 - **The names added since 2.0.0 follow one grammar** (PLAN 589; the user,
   2026-11-29). None of them was in a release, so none is read under its old
   name. Parameters: `ops.invert`'s `xtol`/`rtol` are `abs_tol`/`rel_tol`
@@ -880,7 +903,8 @@ model that only the new build has is listed as an addition and passes.
   Welford mean and variance per phase, or `ewm_quantile`'s sketch for a
   quantile; `harmonics=` fits a Fourier series of `x` and `x²` by EW least
   squares, its variance the fit of `x²` less the fit of `x` squared,
-  withheld where negative or where the rows do not pin the curve down.
+  withheld where negative, where the rows do not pin the curve down, or
+  where the fit has no freedom left at the phase (the entry above).
   The harmonic fit keeps its moments about the rows' weighted mean, which
   each row moves by Welford's step: of a level near 100 that moves by
   `1e-3` about its curve, moments of `x` itself kept six of the variance's
@@ -888,7 +912,8 @@ model that only the new build has is listed as an addition and passes.
   Server 2022's `exp2`, one ulp from Apple's in a decay, moved a state
   fixture's variance by as much; about the mean it is within 1.6e-15 of a
   fit on the level removed exactly. The shift is one number more in a
-  Gram, so the fit holds `8 (p(p + 1)/2 + 2p + 3)` bytes.
+  Gram, so the fit holds `8 (p(p + 1)/2 + 2p + 3)` bytes, and a variance's
+  `8 p(p + 1)/2` more for `G₂`.
   Each phase decays by the clock's age; `window_size` keeps each phase's
   rows in two stacks, so a row leaves without a subtraction. A phase is
   read once it holds `min_samples` rows. `closed="right"` by default, as
@@ -1966,9 +1991,17 @@ model that only the new build has is listed as an addition and passes.
   a quarter of it from 54; on a stream with runs of 40 null rows, a window
   of 120 half-lives read a mean a quarter of the largest value off, and
   null on 20 rows with a value in the window, and a window of 15 half-lives
-  read 4e-13 off. Under a finite half-life the mass is now the interval's
-  own, discounted from its near end: `λ^(T − b) M(b − a)` looking back and
-  `λ^(a − T) M(b − a)` ahead. With no decay it is the length, as it was. A
+  read 4e-13 off. Under a finite half-life the mass is now taken with no
+  subtraction of near-equal numbers. Looking back it is taken from the
+  interval's far end: `λ^(T − a) (h / ln 2) expm1(u)`, `u = (b − a) ln 2 /
+  h`, for an interval shorter than a half-life, and `(h / ln 2)(λ^(T − b) −
+  λ^(T − a))`, where the first term is at least twice the second, for a
+  longer one. A window's cut reads its oldest value's interval at the
+  window's far edge, whose distance from the row is the window up to
+  rounding and is kept between rows, so a row makes one libm call, as it
+  did before the fix. Looking ahead the mass is the interval's own,
+  discounted from its near end, `λ^(a − T) M(b − a)`. With no decay it is
+  the length, as it was. A
   mean looking ahead is read where its sums are anchored, at the first row
   in the window with a value: discounted to the row at its close, values
   more than 1074 half-lives ahead weighed 0 and the mean was null. The two
@@ -1978,7 +2011,14 @@ model that only the new build has is listed as an addition and passes.
   10, 2.5e6 at 20 and all of the mass from 54; the product is 2 ulps off to
   one half-life, 20 at 54 and 430 at 1,000 (its exponent `d / h` is rounded
   once), and in no draw more than 4 ulps further off than the difference.
-  Through `with_windows`, over eight operators, half-lives of 0.5, 4, 50 and
+  The form from the far end against 60-digit arithmetic, over half-lives
+  from `1e-3` to `1e6`, windows from `1e-6` to 1,000 half-lives and
+  intervals from `1e-9` of the window to all of it (4,000 draws a window
+  length): a relative error of at most 4.5e-16 to one half-life, 1.6e-15 at
+  10, 6.0e-15 at 54, 1.2e-14 at 100, 7.3e-14 at 500 and 8.2e-14 at 1,000,
+  where the product from the near end is 4.6e-16, 1.4e-15, 6.0e-15,
+  9.4e-15, 5.3e-14 and 8.2e-14: at most 1.4 times its error, the
+  exponent's own rounding in both. Through `with_windows`, over eight operators, half-lives of 0.5, 4, 50 and
   none, windows of 7, 60 and 400 clock units and every `closed`: the
   largest error was 0.31 of the largest value and is 9.5e-15, one cell of
   the 96 is further off than before (9.0e-16 to 1.8e-15), and 104 rows null
@@ -3489,6 +3529,27 @@ model that only the new build has is listed as an addition and passes.
 
 ### Performance
 
+- **`rp.ops.ewm_profile`'s harmonic variance keeps a second Gram** for
+  its residual freedom (the entry in Changed), `p(p + 1)/2` numbers more a
+  Gram, held in the vector of the first so a decay and a merge move both
+  at once: one harmonic 120 to 168 bytes a group and 160 to 208 a row in a
+  window, three harmonics 360 to 584 and 400 to 624, so a window under the
+  same `max_state_bytes` holds 23% fewer rows at one harmonic and 36% at
+  three. A mean keeps none. Measured on macOS arm64 (release, `winbench`
+  with `WB_OPSET=profile`: a datetime clock with exponential steps of mean
+  0.5 s, a period of 600 s, a half-life of 5 s, 200,000 rows; instructions
+  retired from the difference of runs of one and three passes):
+  a variance at one harmonic 22,526 to 22,309 a row (0.99), in a window of
+  300 s 25,890 to 26,580 (1.03), at three harmonics 26,887 to 28,324
+  (1.05), in a window of 60 s 31,789 to 33,974 (1.07), a standard
+  deviation over 100 groups 21,684 to 21,994 (1.01); a mean 20,598 to
+  19,854 and 24,634 to 24,452 in a window (layout). Time, four
+  alternations, median of the best of five runs, load 12 to 15: 769 to 761
+  ns a row at one harmonic (0.99), 958 to 971 in a window (1.01), 1,028 to
+  1,090 at three harmonics (1.06). The same numbers in a vector of their
+  own cost 1.18 to 1.24 times the instructions, from the vector's
+  allocation at each decay and merge.
+
 - **A grouped bank takes a group's last row with each empty output field
   tested inline.** The bank keeps the last row each group learned from,
   copied out of the chunk's buffers each time the group appears, and the
@@ -3625,13 +3686,30 @@ model that only the new build has is listed as an addition and passes.
   the runs' spread. No budget case runs these links (`glm_k20` is a
   Poisson). No state grows. Not timed on x86-64.
 
-- **A windowed mean costs one more `exp2` a row on an irregular clock**
-  (review 2026-11-23, WIN-1), for a window that keeps its values'
-  proportions however far it is read from them. The oldest held value's
-  mass inside the window was two masses, one of a distance that repeats
-  (the window's length) and is kept between rows; it is a discount and a
-  mass, neither of which repeats unless the clock's steps do. Measured on
-  macOS arm64 (release, load 5, 1,000,000 rows, half-life 5 over a window
+- **A windowed mean keeps its values' proportions however far it is read
+  from them at the cost it had before** (review 2026-11-23, WIN-1; the
+  trade-off review of 2026-11-29, item 1), where its first form was
+  recorded as "A windowed mean costs one more `exp2` a row on an irregular
+  clock". The oldest held value's mass
+  inside the window was two masses, one of a distance that repeats (the
+  window's length) and is kept between rows. The fix first took it as a
+  discount and a mass, neither of which repeats unless the clock's steps
+  do: one more libm call a row, 1.095 and 1.101 times the time of the
+  build before on x86-64 for grouped windowed means over 100 groups, in two
+  code layouts (a copy of the build before, 0.98 and 1.00). It is now taken
+  from the window's far edge, whose discount is kept between rows in the
+  four-entry table that held the window's mass, so a row makes one
+  `expm1` or one `exp2`, as before the fix. Measured on macOS arm64
+  (release, `winbench`: a datetime clock with exponential steps of mean
+  0.5 s, a window of 60 s, a half-life of 5 s, one mean, 1,000,000 rows
+  over 100 groups; six alternations of this build, the build before and a
+  copy of the build before, median of the best of five runs each, load 5):
+  75.3 to 74.3 ns a row, 0.987 (the copy 1.022); instructions retired, from
+  the difference of runs of one and three passes, 1,913 to 1,864 a row
+  (−49). On one group, an irregular clock 1,895 to 1,837, a standard
+  deviation 2,547 to 2,492, 30% null rows 1,950 to 1,894, a regular clock
+  1,458 to 1,462, and a mean looking ahead (unchanged) 1,799 to 1,797. The
+  first form against the build before the fix, on macOS arm64 (release, load 5, 1,000,000 rows, half-life 5 over a window
   of 60, best of 12 runs alternated with the build before, and the same
   alternation of one binary with its copy beside each): a mean on an
   irregular clock 86.5 to 88.4 ns a row, 1.022 (identical binary 0.993); on
@@ -3644,8 +3722,8 @@ model that only the new build has is listed as an addition and passes.
   the mean on an irregular clock (+54), 2,045 to 2,050 on a regular one,
   2,759 to 2,810 for the deviation, and 2,640 to 2,623 for the mean looking
   ahead, which takes one `exp2` fewer at its close. No state grows: the two
-  new memo slots (16 bytes a queue each) are not written to a state. Not
-  timed on x86-64.
+  new memo slots (16 bytes a queue each) are not written to a state. The
+  form from the far edge is not yet timed on x86-64.
 - **A `hawkes` window's step costs about 1% to 3% more a row** for keeping
   its gaps and counting each node's events (the two fixes above), 8 bytes
   a group in the saved state and 4 bytes a node in memory. Measured on

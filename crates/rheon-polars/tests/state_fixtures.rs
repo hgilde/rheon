@@ -5422,3 +5422,27 @@ mod extra;
 #[path = "state_fixtures_extra/step_back.rs"]
 mod step_back_fixtures;
 use extra::dir;
+
+/// The `with_windows_profile_units` fixture freezes a harmonic variance's
+/// `G₂` beside its Gram (hard rule 5: a new form held non-empty): one
+/// harmonic, three terms, so each Gram's `g` holds `G`'s six entries and
+/// `G₂`'s six after them, and `G₂`'s are above 0.
+#[test]
+fn the_profile_units_fixture_freezes_the_harmonic_variances_second_gram() {
+    if regenerating() {
+        return;
+    }
+    let f = frozen::ALL
+        .iter()
+        .find(|f| f.name == "with_windows_profile_units")
+        .expect("the with_windows_profile_units fixture");
+    let v = rmpv::decode::read_value(&mut unhex(f.state).as_slice()).unwrap();
+    let mut all = Vec::new();
+    leaves(&v, "", &mut all);
+    let harm: Vec<_> = all.iter().filter(|(p, _)| p.contains(".harm.")).collect();
+    assert!(
+        harm.iter()
+            .any(|(p, v)| p.ends_with(".g.11") && v.as_f64().is_some_and(|x| x > 0.0)),
+        "no harmonic Gram holds G₂ in the file"
+    );
+}
