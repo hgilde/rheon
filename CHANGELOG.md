@@ -3647,6 +3647,23 @@ model that only the new build has is listed as an addition and passes.
   step back, and the Hoeffding trees read their leaves for a capped one
   only on a row count the recheck interval can divide.
 
+- **The Hoeffding trees take their recheck grace as a row count without a
+  float `ceil` on every learned row.** A tree tests each learned row's
+  count against `ceil(grace_period)` before it reads its leaves, and on the
+  baseline x86-64 target a float `ceil` is a library call. The grace is now
+  the truncation raised by one where it cut, in a few instructions, and
+  equal to the float `ceil` for every input a test holds it to (fractions,
+  exact integers, the edges at 2^53 and 4e18, infinities, a NaN). In CI's
+  Linux instruction counts the regressor's block went from 1,970,514 to
+  1,952,589, against 1,927,097 before a capped tree rechecked its leaves
+  every `ceil(grace_period)` times its active leaves' rows (+1.3%, the
+  recheck itself). The classifier's went from 9,793,547 to 9,821,637
+  (+0.3%), inside the spread two builds of unchanged code show: `sarima`,
+  whose own code did not change between them, counted 34.1, 35.7 and 33.7
+  million for the same block, since a third of its block is `malloc`,
+  `calloc` and `free` in its per-row polynomials and Jacobian, and the
+  allocator's cost moves with the heap's state, which unrelated code shifts.
+
 - **`vector_ar`'s `coef` and `se_coef` memory budgets rise from 8.125 to
   129.629 and 131.5275 bytes a row, a correction and no growth.** The
   memory workload's `z` target was a constant (the GARCH loop that builds the
