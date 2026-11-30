@@ -755,12 +755,7 @@ impl HoeffdingTreeClassifier {
     /// `ceil(grace_period)` as a row count, at least 1: the factor every
     /// recheck interval is a multiple of.
     fn recheck_grace(cfg: &HoeffdingTreeClassifierCfg) -> u64 {
-        let grace = cfg.grace_period.ceil().max(1.0);
-        if grace >= u64::MAX as f64 {
-            u64::MAX
-        } else {
-            grace as u64
-        }
+        crate::hoeffding_tree_regressor::ceil_rows(cfg.grace_period)
     }
 
     fn recheck_interval(&self) -> u64 {

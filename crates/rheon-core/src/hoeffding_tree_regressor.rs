@@ -265,6 +265,29 @@ struct RegSplitCand {
     right: TargetVar,
 }
 
+/// `ceil(x)` as a row count, at least 1 and at most `u64::MAX` (a NaN is 1).
+///
+/// A float `ceil` is a library call on the baseline x86-64 target, which has
+/// no rounding instruction before SSE4.1, and a tree reads this on every
+/// learned row: below 4e18 the value is truncated to an `i64` and raised by
+/// one where the truncation cut something off, which is the same count in a
+/// few instructions. At 4e18 and above (and for a NaN) it is the float `ceil`
+/// as before.
+#[inline]
+pub(crate) fn ceil_rows(x: f64) -> u64 {
+    if x < 4.0e18 {
+        let t = x as i64;
+        (t + i64::from((t as f64) < x)).max(1) as u64
+    } else {
+        let g = x.ceil().max(1.0);
+        if g >= u64::MAX as f64 {
+            u64::MAX
+        } else {
+            g as u64
+        }
+    }
+}
+
 /// One target's regression tree.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 struct RegTree {
@@ -328,12 +351,7 @@ impl RegTree {
     /// `ceil(grace_period)` as a row count, at least 1: the factor every
     /// recheck interval is a multiple of.
     fn recheck_grace(cfg: &HoeffdingTreeRegressorCfg) -> u64 {
-        let grace = cfg.grace_period.ceil().max(1.0);
-        if grace >= u64::MAX as f64 {
-            u64::MAX
-        } else {
-            grace as u64
-        }
+        ceil_rows(cfg.grace_period)
     }
 
     fn recheck_interval(&self, cfg: &HoeffdingTreeRegressorCfg) -> u64 {
