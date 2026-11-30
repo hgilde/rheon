@@ -1692,7 +1692,11 @@ def ewridge(
         ``features`` (in the same order), and ``fit_intercept``; the parent
         must fit linear feature coefficients on a single decay and ridge slot
         and must not have a shorter ``embargo`` or looser ``label_clock`` than
-        the child. Refused without ``prior_weight``, beside a column
+        the child. With no clock an embargo counts the rows of its spec's
+        group, so a grouped child's embargo needs a parent with the same
+        ``group``. A parent counting the whole bank's rows would learn each
+        target before the child's group releases it and pass it on in its
+        coefficients. Refused without ``prior_weight``, beside a column
         ``coef_prior``, or beside ``evidence = True``. Default none.
     ``prior_weight``
         Positive finite shrinkage strength, in pseudo-observation weight units
@@ -4166,8 +4170,14 @@ def seqtest(
       or either naming this spec.
 
     The bank refuses, by name, when it is built: a side that is not in the
-    bank or is itself a ``seqtest``, and a target either side has no
-    residual for.
+    bank or is itself a ``seqtest``, a target either side has no residual
+    for, and a side whose label waits longer than the test's. A side under
+    an ``embargo`` writes its residual on the row it scores, from a label
+    released only later, so a test that counted it there would cross its
+    level before anyone running live could act on the crossing. The test
+    then needs an ``embargo`` at least the side's, on the same clock (and,
+    with no clock, where the embargo counts rows, the same ``group``), or
+    the side's own ``label_clock`` and ``clock``.
 
     .. rubric:: The update
 
@@ -4452,8 +4462,10 @@ def marginal(
         0, and either key given is refused. ``refit_budget`` bounds the rows
         the refit holds over all of a spec's groups, in MiB, 320 by default
         and ``float("inf")`` for no bound. Each new group reserves its hold
-        when it first appears. The group that would pass the bound keeps the
-        one pass, as does every new group after it. A readiness warning says
+        when it first appears, and returns it on the row its refit runs,
+        unless the spec can start a group's model over (as for
+        :func:`huber`). A new group whose hold would take those held at its
+        first row past the bound keeps the one pass. A readiness warning says
         so once, and :meth:`rheon.polars.ModelBank.summary`'s
         ``refit_given_up`` counts their targets.
     ``shards``

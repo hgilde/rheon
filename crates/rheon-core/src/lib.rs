@@ -1157,6 +1157,11 @@ pub use window::{
 ///   carry a fixed-lag smoother, its ring under `smoother`, and a bank's
 ///   last row the smoother's fields, each written only where a spec sets
 ///   `smooth_lag`, so no state without one moved.
+///   Also at 72, before any release carried it (PLAN 584-tr): a bank's
+///   `refit_reserved` holds the reservations its groups hold, where it
+///   held every one it ever made, under a spec that returns a reservation
+///   as the group's refit runs. A bank of 71 or earlier loads with it read
+///   off its groups, the refits still waiting; the layout is the same.
 pub const SCHEMA_VERSION: u32 = 72;
 
 /// The default solve cadence of `ewridge`, `lasso`, `huber` and `quantile`

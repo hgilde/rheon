@@ -4768,7 +4768,10 @@ fn every_previous_fixture_loads_goes_on_and_converts_to_the_current_bytes() {
                     want
                 };
                 let want = whole_at_the_end_of_the_input(f.name, name, &want, &from_ipc(now));
-                let want = if old_scale {
+                // A group new after the load is admitted to its refit under
+                // this build's rule, whatever the kept schema: from 72 a
+                // finished refit returns its reservation (PLAN 584-tr).
+                let want = if old_scale || (schema < 72 && name == "summary") {
                     new_after_load(f.name, name, &from_ipc(f.input), &want, &from_ipc(now))
                 } else {
                     want
@@ -5325,8 +5328,13 @@ fn whole_at_the_end_of_the_input(
 /// rule moved since the kept schema (`kept_scale_rule`) its rows are held
 /// to the current fixture's numbers: `bank_refit`'s group `e`, from row
 /// 72 of the 96, whose MAD before its refit is read exactly from its
-/// buffer, where the 64 build read the sketch.
-const NEW_AFTER_LOAD: &[(&str, &str, &[&str])] = &[("bank_refit", "g", &["e"])];
+/// buffer, where the 64 build read the sketch. Its row of the summary too,
+/// in `bank_refit` and `bank_refit_64` of every schema before 72 (PLAN
+/// 584-tr): `a`'s refit has run before `e` arrives and returned its
+/// reservation, so `e` refits, where those builds kept `a`'s reservation
+/// for the bank's life and gave `e`'s refit up.
+const NEW_AFTER_LOAD: &[(&str, &str, &[&str])] =
+    &[("bank_refit", "g", &["e"]), ("bank_refit_64", "g", &["e"])];
 
 /// `want`, a kept fixture's frame `frame` (with [`moved_since`] applied),
 /// with the rows of the groups [`NEW_AFTER_LOAD`] names for kind `kind`
@@ -5342,10 +5350,11 @@ fn new_after_load(
     let Some((_, col, groups)) = NEW_AFTER_LOAD.iter().find(|(k, _, _)| *k == kind) else {
         return want.clone();
     };
-    if frame != "fit_predict" {
-        return want.clone();
-    }
-    let keys = input.column(col).unwrap().str().unwrap();
+    let keys = match frame {
+        "fit_predict" => input.column(col).unwrap().str().unwrap(),
+        "summary" => want.column("group").unwrap().str().unwrap(),
+        _ => return want.clone(),
+    };
     let new: BooleanChunked = keys
         .iter()
         .map(|g| Some(g.is_some_and(|g| groups.contains(&g))))

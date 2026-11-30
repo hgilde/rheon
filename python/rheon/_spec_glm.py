@@ -134,14 +134,22 @@ def glm(
     ``max_step``
         The most one learned row may move its own ``η``, above
         0, or ``inf`` for no cap. Default: none where the refit runs, and 1
-        where it does not (*The start* in Notes).
+        where it does not (*The start* in Notes). ``max_step=1`` beside the
+        refit bounds what one far target can do to the fit, at no cost on
+        calm data (*A cap after the refit* in Notes).
     ``refit_budget``
         A bound in MiB on the refit buffers of all the spec's groups
         together, above 0, or ``inf`` for none. Default 320. Each new group
         reserves the most its targets' buffers can hold when it first
-        appears. The group that would cross the bound, and every new group
-        after it, gives its refit up and keeps its one-pass fit, which
-        ``bank.summary()``'s ``refit_given_up`` counts. Under the log and
+        appears, and returns it on the row its refit runs, when the buffers
+        are freed. A new group whose reservation would take those held at
+        its first row past the bound gives its refit up and keeps its
+        one-pass fit, which ``bank.summary()``'s ``refit_given_up`` counts.
+        Under ``restart_after_step_back``, ``session_gap="reset"``,
+        ``group_close="session"`` or ``drift_action="reset"``, which can
+        start a group's model over and so its refit, a reservation is kept
+        for the life of the bank. Either way which groups refit depends on
+        the order of the rows alone, not on the chunking. Under the log and
         logit links such a group's rows are held to the start's step cap of
         1 (or ``max_step``, where smaller) for good; under the inverse and
         power links the exact step learns them from every coefficient at 0,
@@ -336,6 +344,30 @@ def glm(
     ``w (y - μ)`` times ``x̃'(G + R I)⁻¹x̃``, at most ``w |x̃|²/R`` either
     way, and over 960 seeded streams down to means of ``e^-7`` it passed
     10 on none.
+
+    **A cap after the refit.** Once the refit has run, nothing caps a
+    row's step by default: the target guard keeps any step from passing the
+    row's own optimum, and the fit is then the recursion whose answer a
+    batch GLM computes. ``max_step=1`` adds a bound on how far any one row
+    moves its own ``η``. Under the log link a row moves it by its leverage
+    ``h`` times ``y/μ - 1``, and the default refit commits only once every
+    leverage is at most 1/16, so after it only a target about 17 or more
+    times its mean steps past 1. Calm data never meets the cap: over 20
+    seeded streams of 4,000 rows at 3 features under the log link, not one
+    prediction changed under the Poisson or the Gamma family, and a real
+    shift of the mean, 20 times under a half-life of 200 rows, was followed
+    as fast, since it arrives as many small steps. Where the cap binds it
+    changes what is estimated. With one target 1000 times its draw at row
+    2,000, the mean error of ``log μ`` over the next 200 rows fell from 1.08
+    to 0.32 (Poisson) and from 0.95 to 0.32 (Gamma), medians over the
+    seeds: nearer the truth without the outlier. But the batch fit of the
+    rows given, outlier included, is another answer, and at 4,000 rows the
+    capped fit was a median 24 standard errors from it where the uncapped
+    one was 15 (Poisson), and 0.86 where it was 2.6 (Gamma). Of the caps
+    0.25 to 4, the nearest to that fit was 1 or 2 for the Gamma and 2 or 4
+    for the Poisson, as the rows after the outlier went on. So the cap is a
+    robustness choice with a constant to tune, a bounded influence for each
+    row, and not the default.
 
     **The inverse and power links after the refit.** Each row's exact step
     keeps its own ``η`` above 0, so a target far from its mean no longer

@@ -1586,6 +1586,57 @@ model that only the new build has is listed as an addition and passes.
   until nothing moves reach 102.42), the 200-row fit to a lower one (198.18
   against 199.18, which those sweeps keep).
 
+- **A refit that has run returns its group's reservation against
+  `refit_budget`** (PLAN 584-tr, review item 2b (i)). Each new group of
+  `huber`, `quantile`, `sgd(loss="huber")`, `marginal`'s bins, `glm` and
+  `expectile` reserves the most its refit buffers can hold, and kept it for
+  the bank's life, though the buffers are freed when the refit runs: once
+  the first `budget / reservation` groups had arrived, every later group
+  gave its refit up, however long ago the first ones finished (under
+  `glm`'s default adaptive refit, about 1,280 groups in 320 MiB). The
+  reservation now goes back on the row the refit runs, and a new group is
+  admitted when, at its first row, the reservations of the refits still
+  waiting leave room for its own, so the budget bounds the buffers held at
+  once. Which groups refit still depends on the rows alone: a new group
+  that the budget cannot take without a reservation its own chunk returns
+  waits until the groups before it have run their rows, the ones whose
+  refits are in doubt a row at a time, so a chunk of 1 row and one of the
+  whole stream admit the same groups. Where a spec can start a group's
+  model over (`restart_after_step_back`, `session_gap="reset"`,
+  `group_close="session"`, `drift_action="reset"`), whose rebuilt model
+  refits again, each reservation is kept for the bank's life, as before. A
+  state of schema 71 or earlier loads with the reservations of its
+  waiting refits. Only a bank whose budget binds moves: a group arriving
+  after another's refit has run now refits where it gave its refit up.
+  Moves: `huber.*`, `quantile.*`, `sgd.*`, `marginal.*`, `glm.*`,
+  `expectile.*`.
+- **A `prior_from` parent pooled over a grouped child's groups is refused
+  under a row embargo** (PLAN 584-tr). Without a clock an embargo counts
+  the rows of its spec's group, so a parent with no `group` released each
+  label after that many rows of the whole bank, sooner than the child's
+  group did, and its coefficients passed the label to the child before the
+  child's own embargo had: with two groups alternating and an embargo of 3
+  on both, a target moved at row 60 moved the child's predictions from row
+  63, where its group releases it at row 66. The bank now refuses such a
+  parent, or one grouped by another key, when it is built, as `seqtest`
+  refuses a test pooled over a side's groups, naming the remedy: give the
+  parent the child's `group`, or give both specs a clock and the embargo
+  in its units. A grouped parent under a pooled child, the same grouping,
+  and any grouping on a clock are accepted, and nothing they compute moves.
+- **`seqtest(a=, b=)` refuses a comparison that would count a trial before
+  its label is released** (PLAN 584-tr, review item 7). A side under an
+  `embargo` or a `label_clock` writes its residual on the row it scores,
+  from a label a live run has only later; the test counted that trial at
+  the row, so a backtest crossed `log(1/alpha)` earlier than a live run
+  could act on it, by the delay. The bank now refuses such a test when it
+  is built, as it refuses a `prior_from` parent whose delay is shorter than
+  its child's, naming the remedy: give the test an `embargo` at least the
+  side's, on the side's clock (and, without a clock, its group), or the
+  side's own `label_clock`. The test's own embargo already held each trial
+  to its release: over 400 rows with sides at an embargo of 5, 188 trials
+  were in the test at row 200 with it, the 188 labels released by then,
+  and 192 without it. No number moves: a bank this refuses gave the early
+  numbers, and one it accepts is unchanged.
 - **`glm`'s adaptive refit no longer commits a fit that a few rows of high
   leverage determine by themselves.** Its rule for a fit with a row past the
   leverage cut, at most one row in 20 above half the cut, now also asks the
@@ -3397,6 +3448,15 @@ model that only the new build has is listed as an addition and passes.
 
 ### Tests and documents
 
+- `glm`'s docstring and the models guide say what `max_step=1` does after
+  the refit, which by default caps nothing (PLAN 584-tr, review item 2a): it
+  bounds each row's influence, binding only on a target about 17 or more
+  times its mean, so it changed no prediction on 20 calm streams of 4,000
+  rows and cut the error after a target 1000 times its draw by about two
+  thirds. It moves the fit nearer the batch fit of the rows given for the
+  Gamma and farther for the Poisson, with a best value that differs by
+  family, so it stays an option, not the default. A test holds the calm
+  rows unchanged and the far target bounded.
 - The release comparison now starts `garch` and `dcc`, on returns
   whose variance and correlation move, where on the linear targets it fed
   them every output was null; it resets `garch` and `hawkes` after a step
