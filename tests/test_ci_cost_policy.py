@@ -12,6 +12,12 @@ One dependabot PR then spent 830 minutes, 37% of the month, on four macOS jobs,
 while the comment above it said macOS ran "weekly, on demand, and on release
 tags".
 
+Since 2026-11-30 macOS is off every push and pull request as well, public
+repository or not: its runners are scarce (jobs sat queued for hours) and bill
+at ten times the list price, and every push to main has passed the full gate on
+macOS arm64 on the exact sha first. It stays in the weekly run and in a manual
+dispatch.
+
 A comment cannot enforce that. These tests can: they read the workflows and
 assert the properties that keep the bill bounded. They are cheap, they run on
 every commit, and they fail loudly when someone widens the matrix or removes a
@@ -179,13 +185,111 @@ class TestTheMatrixDefaultsToCheap:
         assert "github.event.repository.private == false" in expr
 
     @pytest.mark.parametrize("job", MATRIX_JOBS)
-    def test_macos_is_reachable_only_by_dispatch_or_going_public(self, job):
-        expr = " ".join(str(CI["jobs"][job]["strategy"]["matrix"]["os"]).split())
-        for clause in expr.split("||"):
-            if "macos" in clause:
-                assert "private == false" in clause or "workflow_dispatch" in clause, (
-                    f"macOS reachable from an unguarded clause: {clause.strip()}"
-                )
+    def test_macos_is_reachable_only_by_dispatch_or_a_public_schedule(self, job):
+        """macOS runners are scarce and bill at 10x: no push or pull request
+        reaches one, public repository or not."""
+        for clause in _clauses(job):
+            if "macos" not in clause:
+                continue
+            assert "github.event_name == 'workflow_dispatch'" in clause or (
+                "github.event_name == 'schedule'" in clause and "private == false" in clause
+            ), f"macOS reachable from another clause: {clause}"
+            assert "'push'" not in clause and "'pull_request'" not in clause, clause
+
+    @pytest.mark.parametrize("job", MATRIX_JOBS)
+    def test_a_public_push_or_pull_request_gets_linux_and_windows_only(self, job):
+        (clause,) = [c for c in _clauses(job) if "'pull_request'" in c]
+        assert "github.event_name == 'push'" in clause
+        assert "github.event_name == 'pull_request'" in clause
+        assert "private == false" in clause
+        assert "macos" not in clause
+        assert _os_list(clause) == _os_list(self._windows_clause(job)), clause
+        assert "ubuntu-latest" in clause and "windows-latest" in clause
+
+    @staticmethod
+    def _windows_clause(job):
+        """The weekly private clause: Linux and Windows, no macOS."""
+        (clause,) = [c for c in _clauses(job) if "'schedule'" in c and "private == false" not in c]
+        return clause
+
+    @pytest.mark.parametrize("job", MATRIX_JOBS)
+    def test_the_other_clauses(self, job):
+        """Dispatch and a public schedule take the full set; a private
+        schedule takes Linux and Windows; the fallback is Linux alone."""
+        clauses = _clauses(job)
+        assert len(clauses) == 5, clauses
+        dispatch, public_schedule, private_schedule, push, fallback = clauses
+        assert dispatch.startswith("github.event_name == 'workflow_dispatch'")
+        assert "macos-latest" in dispatch
+        assert "'schedule'" in public_schedule and "private == false" in public_schedule
+        assert _os_list(public_schedule) == _os_list(dispatch)
+        assert "macos" not in private_schedule and "windows-latest" in private_schedule
+        assert "&&" not in fallback and _os_list(fallback) == ["ubuntu-latest"]
+
+    @pytest.mark.parametrize("job", MATRIX_JOBS)
+    @pytest.mark.parametrize(
+        ("event", "private", "macos", "windows"),
+        [
+            ("push", False, False, True),
+            ("pull_request", False, False, True),
+            ("push", None, False, False),
+            ("pull_request", True, False, False),
+            ("push", True, False, False),
+            ("schedule", False, True, True),
+            ("schedule", True, False, True),
+            ("schedule", None, False, True),
+            ("workflow_dispatch", False, True, True),
+            ("workflow_dispatch", True, True, True),
+            ("workflow_call", False, False, False),
+            ("release", False, False, False),
+        ],
+    )
+    def test_the_matrix_each_event_gets(self, job, event, private, macos, windows):
+        """The expression, evaluated as GitHub does for one event: macOS only
+        on a dispatch or a public weekly run; Windows on every public push
+        and pull request and every schedule; a missing `private` field takes
+        the cheap side."""
+        got = _evaluate(job, event, private)
+        assert "ubuntu-latest" in got
+        assert ("macos-latest" in got) is macos, got
+        assert ("windows-latest" in got) is windows, got
+        assert ("windows-2022" in got) is (windows and job == "test"), got
+
+
+def _evaluate(job, event, private):
+    """Evaluate a job's `os` expression for an event name and a repository
+    visibility (`None`: the field is missing). Only the operators the
+    expression uses: `==`, `&&`, `||`, parentheses and `fromJSON`."""
+    expr = " ".join(str(CI["jobs"][job]["strategy"]["matrix"]["os"]).split())
+    expr = expr.removeprefix("${{").removesuffix("}}")
+    expr = re.sub(r"fromJSON\('(\[.*?\])'\)", r"json.loads('\1')", expr)
+    expr = expr.replace("github.event.repository.private", "private")
+    expr = expr.replace("github.event_name", "event").replace("== false", "== False")
+    expr = expr.replace("&&", " and ").replace("||", " or ")
+    return eval(expr, {"json": json, "event": event, "private": private})  # noqa: S307
+
+
+def _clauses(job):
+    """The `||`-separated clauses of a job's `os` expression, split at the
+    top level only: the push / pull_request clause has an `||` of its own
+    inside parentheses."""
+    expr = " ".join(str(CI["jobs"][job]["strategy"]["matrix"]["os"]).split())
+    expr = expr.removeprefix("${{").removesuffix("}}")
+    clauses, depth, start = [], 0, 0
+    for i, ch in enumerate(expr):
+        depth += ch == "("
+        depth -= ch == ")"
+        if depth == 0 and expr[i : i + 2] == "||":
+            clauses.append(expr[start:i].strip())
+            start = i + 2
+    clauses.append(expr[start:].strip())
+    return clauses
+
+
+def _os_list(clause):
+    """The runner labels a clause's `fromJSON` list names."""
+    (listing,) = re.findall(r"fromJSON\('(\[.*?\])'\)", clause)
+    return json.loads(listing)
 
 
 class TestWindowsIsTwoImagesAndEveryJobNamesItsMachine:
@@ -199,9 +303,8 @@ class TestWindowsIsTwoImagesAndEveryJobNamesItsMachine:
     REPORT = "./.github/actions/machine-report"
 
     def test_windows_2022_runs_wherever_windows_latest_does(self):
-        expr = " ".join(str(CI["jobs"]["test"]["strategy"]["matrix"]["os"]).split())
-        clauses = [c for c in expr.split("||") if "windows" in c]
-        assert len(clauses) == 3, clauses
+        clauses = [c for c in _clauses("test") if "windows" in c]
+        assert len(clauses) == 4, clauses
         for clause in clauses:
             assert '"windows-latest", "windows-2022"' in clause, clause
 
@@ -374,7 +477,7 @@ class TestPythonVersions:
     def test_the_release_comparison_gates_every_os_in_a_job_of_its_own(self):
         """scripts/compare_release.py compares every output with the newest
         release's, bit for bit, and fails on a move the CHANGELOG does not
-        declare: on Linux, macOS and Windows while public, in the `bits`
+        declare: on Linux, macOS and Windows on a dispatch or a public weekly run, in the `bits`
         job, on a release build of the extension, at the floor Python, and
         gating -- no `--report`, no `continue-on-error`. It ran on one leg
         of the test job, report only, before 2026-11-20."""
@@ -389,9 +492,7 @@ class TestPythonVersions:
         assert "--report" not in step["run"] and "continue-on-error" not in step
         assert "if" not in step
         job = CI["jobs"]["bits"]
-        public = " ".join(str(job["strategy"]["matrix"]["os"]).split()).split("||")[0]
-        for os_ in ("ubuntu-latest", "macos-latest", "windows-latest"):
-            assert os_ in public, public
+        assert _os_list(_clauses("bits")[0]) == ["ubuntu-latest", "macos-latest", "windows-latest"]
         floor, _ = self._declared()
         assert job["env"]["UV_PYTHON"] == floor
         runs = [str(s.get("run", "")) for s in job["steps"]]

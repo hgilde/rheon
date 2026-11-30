@@ -89,12 +89,15 @@ these tests.
 
 ## Where the suite runs
 
-**The suite runs on Linux, macOS and Windows at every push to `main` and
-every pull request.** It has 2,653 Rust tests and 7,211 pytest cases,
-counted on 2026-10-24. It runs on Linux at Python 3.12, 3.13 and 3.14, and
-on macOS and two Windows builds (Server 2025 and Server 2022) at 3.12 and
-3.14. Windows runs twice because its math library is part of the operating
-system, so each build's last bits can differ.
+**The suite runs on Linux and Windows at every push to `main` and every
+pull request, and on macOS as well every week.** It has 2,653 Rust tests
+and 7,211 pytest cases, counted on 2026-10-24. It runs on Linux at Python
+3.12, 3.13 and 3.14, and on two Windows builds (Server 2025 and Server
+2022) and, in the weekly run, on macOS, at 3.12 and 3.14. Windows runs
+twice because its math library is part of the operating system, so each
+build's last bits can differ. A push's run leaves macOS out, since its CI
+runners are scarce and cost ten times Linux's. The whole suite has passed
+on macOS before the push.
 [docs/TESTING.md](../TESTING.md) is the ledger of what each part proves.
 It lists every reference and its agreement, every invariant, and [where
 the suite runs](../TESTING.md#where-the-suite-runs).

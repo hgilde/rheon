@@ -4,20 +4,31 @@ name: CI
 # evenly: macOS bills at 10x and Windows at 2x. This repo spent 2,270 billed
 # minutes in a single day (docs/records/RELEASE-HISTORY.md) -- more than the Free
 # tier's entire month, and three quarters of Pro's 3,000 -- so the matrix is
-# deliberately small and *widens by itself* when the repo goes public:
+# deliberately small. Since 2026-11-30 macOS is off every push and pull
+# request, public repository or not: its runners are scarce (jobs sat queued
+# for hours) and bill at 10x the list price, and every push to main has
+# already passed the full gate (`scripts/gate.sh --extended`) on macOS arm64 on
+# the exact sha before it goes up. macOS stays in the weekly run and in a
+# manual dispatch, so a drift is caught within a week, and release.yml's own
+# macOS jobs are unchanged. Windows, the platform that cannot be checked
+# locally, stays on every push.
 #
-#   private, push / pull_request  ->  ubuntu only
-#   private, weekly schedule      ->  ubuntu + windows
-#   private, manual dispatch      ->  all three (an explicit human decision)
-#   public, anything              ->  all three
+#   push / pull_request, public   ->  ubuntu + windows (both images)
+#   push / pull_request, private  ->  ubuntu only
+#   weekly schedule, public       ->  ubuntu + macos + windows (both images)
+#   weekly schedule, private      ->  ubuntu + windows
+#   manual dispatch               ->  ubuntu + macos + windows (an explicit
+#                                     human decision; a release calls this
+#                                     workflow under a dispatch)
+#   anything else                 ->  ubuntu only
 #
 # Windows is two images wherever it runs, Server 2025 and Server 2022 (see
-# the matrix), so the public matrix is nine legs.
+# the matrix), so a public push is seven legs and the full set is nine.
 #
 # The switch is `github.event.repository.private`, tested with `== false` so a
 # missing field -- an event whose payload has no repository -- falls to the
 # CHEAP side rather than the expensive one: only an explicit `private == false`
-# (a known-public repo) takes the expensive branch, and `null == false` is
+# (a known-public repo) takes the wider branches, and `null == false` is
 # false, so a missing field does not. tests/test_ci_cost_policy.py pins
 # every clause of this, because the previous version of this expression read
 # `event_name == 'push' && cheap || expensive` and so quietly handed the full
@@ -172,9 +183,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # See COST POLICY at the top. Reads: public -> all three; else manual
-        # dispatch -> all three; else weekly -> add Windows, the platform that
-        # cannot be checked locally; else (push, pull_request) -> Linux only.
+        # See COST POLICY at the top. Reads: manual dispatch -> all three;
+        # else weekly on a public repository -> all three; else weekly ->
+        # Linux and Windows; else (push, pull_request) on a public repository
+        # -> Linux and Windows, never macOS; else Linux only.
         #
         # Windows twice, wherever it runs: `windows-latest` (Server 2025)
         # and `windows-2022` (Server 2022). On Windows `exp`, `log`, `pow`
@@ -185,11 +197,14 @@ jobs:
         # gave 0.9). Two builds test the bounds against two of those
         # libraries; glibc and Apple's library are fixed per image.
         os: >-
-          ${{ github.event.repository.private == false
+          ${{ github.event_name == 'workflow_dispatch'
               && fromJSON('["ubuntu-latest", "macos-latest", "windows-latest", "windows-2022"]')
-           || github.event_name == 'workflow_dispatch'
+           || github.event_name == 'schedule' && github.event.repository.private == false
               && fromJSON('["ubuntu-latest", "macos-latest", "windows-latest", "windows-2022"]')
            || github.event_name == 'schedule'
+              && fromJSON('["ubuntu-latest", "windows-latest", "windows-2022"]')
+           || (github.event_name == 'push' || github.event_name == 'pull_request')
+              && github.event.repository.private == false
               && fromJSON('["ubuntu-latest", "windows-latest", "windows-2022"]')
            || fromJSON('["ubuntu-latest"]') }}
         # PYTHON, at the top: the floor and the newest everywhere, and every
@@ -420,8 +435,9 @@ jobs:
   # spec on four streams, with a count of each hard path it reaches) runs
   # under both, about 2 seconds a build on an M-series Mac.
   #
-  # The matrix follows the test job's COST POLICY: all three while public
-  # or dispatched, Windows beside Linux weekly, Linux alone otherwise.
+  # The matrix follows the test job's COST POLICY: all three when
+  # dispatched or weekly while public, Windows beside Linux on a public push
+  # or pull request (never macOS), Linux alone otherwise.
   bits:
     name: outputs against the newest release, bit for bit (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -434,11 +450,14 @@ jobs:
       fail-fast: false
       matrix:
         os: >-
-          ${{ github.event.repository.private == false
+          ${{ github.event_name == 'workflow_dispatch'
               && fromJSON('["ubuntu-latest", "macos-latest", "windows-latest"]')
-           || github.event_name == 'workflow_dispatch'
+           || github.event_name == 'schedule' && github.event.repository.private == false
               && fromJSON('["ubuntu-latest", "macos-latest", "windows-latest"]')
            || github.event_name == 'schedule'
+              && fromJSON('["ubuntu-latest", "windows-latest"]')
+           || (github.event_name == 'push' || github.event_name == 'pull_request')
+              && github.event.repository.private == false
               && fromJSON('["ubuntu-latest", "windows-latest"]')
            || fromJSON('["ubuntu-latest"]') }}
     env:

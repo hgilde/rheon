@@ -93,7 +93,7 @@ must have:
 | 6. Arrow ≡ Polars output, retired and replaced | the Arrow path, after the table |
 | 6b. `predict` ≡ `fit_predict` of the next row | `tests/test_predict.py`; `crates/rheon-core/tests/model_contract.rs` |
 | 6c. Runner ≡ bank, every source and format | `crates/rheon-polars/tests/runner.rs`; `run_online` in `tests/conftest.py`; `tests/test_bank_ergonomics.py` |
-| 7. Cross-platform state | the macOS→Windows/Linux artifact hand-off in `release.yml`, run at every release since 0.1.0 and at no push: a bank of every kind, with a `Datetime` clock, a window, an embargo, a closed group and a formula target beside them, and a `refresh_time` and a `with_windows` state, each loaded, continued and re-saved to its own bytes (`crates/rheon-polars/tests/state_portability.rs`). At every push `ci.yml` saves and loads states on each of the three OSes, each reading its own |
+| 7. Cross-platform state | the macOS→Windows/Linux artifact hand-off in `release.yml`, run at every release since 0.1.0 and at no push: a bank of every kind, with a `Datetime` clock, a window, an embargo, a closed group and a formula target beside them, and a `refresh_time` and a `with_windows` state, each loaded, continued and re-saved to its own bytes (`crates/rheon-polars/tests/state_portability.rs`). At every push `ci.yml` saves and loads states on Linux and Windows (and on macOS in its weekly run), each reading its own |
 | 7a. Frozen states | one state of every `ModelState` variant mid-stream, with what it keeps (a window, lags, bins, a warm-up buffer, far rows, the clusterers' held start), and a bank file, a `with_windows` state and a `refresh_time` state, embedded as bytes with the rows that follow and what they reported; each loads, goes on to the bit on the platform that wrote it (to the golden tolerance elsewhere, libm's last bit) and saves its bytes again (`crates/rheon-core/tests/state_fixtures.rs`, `crates/rheon-polars/tests/state_fixtures.rs`). Every schema from the minimum to `SCHEMA_VERSION` must have its set, so a layout change cannot land without one; `PRINT_STATE_FIXTURES=1` regenerates them |
 | 8. Benchmark | `scripts/benchmark.py`, numbers in README; `benchmark.yml` reports them on every push to `main` that can move them, never gating |
 
@@ -475,7 +475,7 @@ Each of these failed a run once, on a platform the author had not tested.
   the run on `filter_too_much`. Skip only as a platform guard, with the
   reason in the marker.
 - **Docstrings on Python 3.13 and later lose their common indentation when
-  compiled**, and CI's macOS legs run 3.14. A test that parses a
+  compiled**, and CI's newest-Python legs run 3.14. A test that parses a
   docstring calls `inspect.cleandoc` first.
 - **Opening a directory as a file raises `PermissionError` on Windows** and
   `IsADirectoryError` elsewhere. A test pins `OSError`, never one
@@ -495,8 +495,9 @@ Each of these failed a run once, on a platform the author had not tested.
 ## How the suite runs
 
 **The essentials gate each commit while a task is in progress, the whole
-suite runs before every push, and CI runs it on Linux, macOS and Windows
-at every push to `main` and every pull request.** The test gate is
+suite runs before every push, and CI runs it on Linux and Windows at every
+push to `main` and every pull request.** CI adds macOS in its weekly run
+and when dispatched. The test gate is
 `scripts/gate.sh`, which runs the lints and the tests of one tier. With
 several branches in flight, each task works in a worktree slot (a git
 worktree kept between tasks, with its own builds) and runs only the tests
@@ -522,7 +523,8 @@ never rides on the essentials, whatever they said.
 | each commit while a task is in progress, working alone | `./scripts/gate.sh` | the essentials |
 | each change inside a task, with other branches in flight | `./scripts/quick.sh`, then one `./scripts/gate.sh` on each wave of two or more merged branches | the tests mapped to the changed paths; then the essentials |
 | before every push, always | `./scripts/gate.sh --extended` | every test but the soak tests and the oracle grids |
-| every push to `main` and every pull request | `ci.yml` on Linux, macOS and Windows | every test but the soak tests and the oracle grids, and the essentials nowhere |
+| every push to `main` and every pull request | `ci.yml` on Linux and Windows | every test but the soak tests and the oracle grids, and the essentials nowhere |
+| weekly and on dispatch | `ci.yml` on Linux, macOS and Windows | the same suite; macOS is not in a push's run, since its runners are scarce and bill at ten times Linux's rate, and the whole suite has passed on macOS arm64 locally before the push |
 | every push to `main` and every pull request | `mutants.yml`, its pass over the changed lines | every Rust test, the ignored ones included, against each mutant of the changed lines |
 | every push to `main` and every pull request | `budgets.yml`, on Linux | the instruction counts, against `budgets.toml` ([Budgets that only tighten](#budgets-that-only-tighten)) |
 | every push to `main`, weekly, and on dispatch | `oracles.yml`, sharded across parallel jobs on Linux | the oracle grids (`-m oracle_grid`), each case held to the oracle ledger ([The oracle ledger](#the-oracle-ledger)) |
@@ -781,8 +783,11 @@ next build.
 
 ### Where the suite runs
 
-**Every push to `main` and every pull request runs the suite on Linux,
-macOS and Windows.** Locally, the test gate runs the essentials while a
+**Every push to `main` and every pull request runs the suite on Linux and
+Windows, and the weekly run and a dispatch add macOS.** macOS is left out
+of a push because its runners are scarce, so jobs queue for hours, and bill
+at ten times the list price; the whole suite has already passed on macOS
+arm64 on the exact commit before any push. Locally, the test gate runs the essentials while a
 task is in progress and every test before every push ([Two
 tiers](#two-tiers)). Each workflow under `.github/workflows/` runs on its
 own schedule:
@@ -791,7 +796,7 @@ own schedule:
 |---|---|---|
 | each commit while a task is in progress, working alone, and once on each wave of two or more merged branches | `./scripts/gate.sh` | `cargo fmt`, `clippy -D warnings`, the Rust tests' essentials (under cargo-nextest where it is installed), `uv lock --check`, `ruff`, `mypy`, the extension's build, `pytest`'s essentials in parallel, and Sphinx with `-W` |
 | before every push, always | `./scripts/gate.sh --extended` | the same checks with every test but the soak tests and the oracle grids |
-| every push to `main` and pull request | `ci.yml` | the suite on Linux at Python 3.12, 3.13 and 3.14, on macOS at 3.12 and 3.14, and on two Windows builds, Server 2025 and Server 2022, at 3.12 and 3.14, each leg first printing the machine it ran on ([The machines and the CPU paths](#the-machines-and-the-cpu-paths)); on Linux, the format, lint, type and documentation checks (`cargo fmt`, `clippy`, `ruff`, `mypy` and Sphinx); the release comparison's outputs against the newest release's, bit for bit, as a report; the Python coverage, as a report |
+| every push to `main` and pull request | `ci.yml` | the suite on Linux at Python 3.12, 3.13 and 3.14, on two Windows builds, Server 2025 and Server 2022, at 3.12 and 3.14, and in the weekly run and on dispatch on macOS at 3.12 and 3.14, each leg first printing the machine it ran on ([The machines and the CPU paths](#the-machines-and-the-cpu-paths)); on Linux, the format, lint, type and documentation checks (`cargo fmt`, `clippy`, `ruff`, `mypy` and Sphinx); the release comparison's outputs against the newest release's, bit for bit, as a report; the Python coverage, as a report |
 | every push to `main` and pull request | `mutants.yml` | mutation testing of the lines the change touched in `rheon-core` and `rheon-polars/src/span.rs`, in a shard for every thirty mutants the change lists, with one report. The report fails on a mutant no test catches, unless `scripts/mutants_equivalent.toml` lists it |
 | every push to `main`, weekly, and by hand | `oracles.yml` | the oracle grids (`-m oracle_grid`): the convergence, learning-rate, truth-recovery and long-run grids against third-party batch fits and downloaded datasets, in twelve shards dealt round-robin over the tests (`--oracle-shard`), on Linux; no local run takes them ([Two tiers](#two-tiers)). A last job holds every case each shard recorded to the oracle ledger; the weekly run downloads the datasets afresh ([The oracle ledger](#the-oracle-ledger)) |
 | every push to `main` and pull request, and by hand | `budgets.yml` | the instruction counts under Callgrind, against `budgets.toml` ([Budgets that only tighten](#budgets-that-only-tighten)) |
@@ -818,7 +823,7 @@ thirteen classes, counted on 2026-11-08:
 | class | what it asserts |
 |---|---|
 | `TestEveryJobIsBounded` | every job in every workflow has a timeout of at most two hours, and every workflow a concurrency group; superseded runs are canceled, and releases queue instead. The longer jobs are the mutation shards, on Linux. The changed lines' run at 330 minutes on every push. The weekly pass's run at 350, and only while public or by hand. `ci.yml`'s test legs run at 300 minutes while the repository is public, since Windows Server 2022's two-thread legs take 2.4 to 2.9 hours |
-| `TestTheMatrixDefaultsToCheap` | lint stays on Linux and never builds the extension; the expensive runners are opt-in; the visibility test fails safe on a missing field; macOS is reachable only by a manual dispatch or the repository being public |
+| `TestTheMatrixDefaultsToCheap` | lint stays on Linux and never builds the extension; the expensive runners are opt-in; the visibility test fails safe on a missing field; macOS is reachable only by a manual dispatch or the weekly run of a public repository, never by a push or a pull request; a public push gets Linux and Windows, and the fallback is Linux alone; the expression is evaluated for each event |
 | `TestWindowsIsTwoImagesAndEveryJobNamesItsMachine` | the test matrix runs Windows Server 2022 beside the newest wherever it runs Windows, and every job that can land on Windows prints its machine first, so a failure names it |
 | `TestStepOrderingThatHasAlreadyBrokenCI` | disk is freed before the cache is restored, rustflags are set before anything compiles, and the cache survives a failing job |
 | `TestDocOnlyPushesAreFree` | CI has no paths filter on a push or a pull request; the benchmark, which reports and never gates, skips doc-only pushes |

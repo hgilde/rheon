@@ -99,7 +99,7 @@ grants. The deploy runs on a push alone, so under a release it is skipped
 ## No rehearsal
 
 **A release is not rehearsed, not even after a change to `release.yml`.**
-A push to `main` runs CI on all three OSes and the instruction budgets, and
+A push to `main` runs CI on Linux and Windows and the instruction budgets (a release's run adds macOS), and
 a publishing run tests everything again before it asks for approval. It
 stops before the upload, and creates no tag, when any blocking job fails.
 A failed release is fixed on `main` and dispatched again, and no version
