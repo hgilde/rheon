@@ -1085,3 +1085,30 @@ fn the_models_since_2_0_step_into_a_kept_buffer() {
         );
     }
 }
+
+/// `sarima` at estimated parameters, after its start: each row formed the
+/// parameters and their Jacobian from the unconstrained ones twice (before
+/// the step and after it), and the lag polynomials and their products from
+/// them twice, each a new vector, besides its signals, its step's
+/// right-hand side and its Cholesky factor (W17). The heap's state then
+/// decided how far the allocator searched, so CI's instruction count moved
+/// from one build to the next. They are kept in the model's working space
+/// now and written over each row. Counted over the bench case's own
+/// measured block, as the bank steps it, and over a spec with regressors,
+/// whose differenced values were a new vector a row besides.
+#[test]
+fn sarima_keeps_its_steps_working_space() {
+    let mut run = rheon_bench::model_setup("sarima");
+    let start = calls();
+    std::hint::black_box(rheon_bench::rheon_budget_model_rows(&mut run));
+    let got = (calls() - start) as f64 / rheon_bench::ROWS as f64;
+    check("sarima", got, 0.0, 65.74);
+    let with_x = per_row_with(
+        json!({"name": "m", "model": {"type": "sarima", "order": [1, 1, 1], "max_se": 1000.0},
+               "features": names("x", 2), "targets": ["y0"]}),
+        2,
+        1,
+        true,
+    );
+    check("sarima with two regressors", with_x, 0.0, 41.98);
+}

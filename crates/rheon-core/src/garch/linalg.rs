@@ -29,7 +29,15 @@ pub(crate) fn unpack(h: &[f64], n: usize) -> Vec<f64> {
 /// pivot is not a positive finite number (the matrix is not positive
 /// definite, or holds a value that is not a number).
 pub(crate) fn cholesky(a: &[f64], n: usize) -> Option<Vec<f64>> {
-    let mut l = vec![0.0; n * n];
+    let mut l = Vec::new();
+    cholesky_into(a, n, &mut l).then_some(l)
+}
+
+/// [`cholesky`] written over `l`, so a row reuses its vector: `false`
+/// where a pivot is not a positive finite number.
+pub(crate) fn cholesky_into(a: &[f64], n: usize, l: &mut Vec<f64>) -> bool {
+    l.clear();
+    l.resize(n * n, 0.0);
     for i in 0..n {
         for j in 0..=i {
             let mut s = a[i * n + j];
@@ -38,7 +46,7 @@ pub(crate) fn cholesky(a: &[f64], n: usize) -> Option<Vec<f64>> {
             }
             if i == j {
                 if !(s > 0.0 && s.is_finite()) {
-                    return None;
+                    return false;
                 }
                 l[i * n + i] = s.sqrt();
             } else {
@@ -46,38 +54,60 @@ pub(crate) fn cholesky(a: &[f64], n: usize) -> Option<Vec<f64>> {
             }
         }
     }
-    Some(l)
+    true
 }
 
 /// `L z = b` by forward substitution.
 pub(crate) fn forward(l: &[f64], n: usize, b: &[f64]) -> Vec<f64> {
     let mut z = b.to_vec();
+    forward_in_place(l, n, &mut z);
+    z
+}
+
+/// [`forward`] in place: `b` in, `z` out.
+fn forward_in_place(l: &[f64], n: usize, z: &mut [f64]) {
     for i in 0..n {
         for k in 0..i {
             z[i] -= l[i * n + k] * z[k];
         }
         z[i] /= l[i * n + i];
     }
-    z
 }
 
 /// `Lᵀ x = z` by back substitution.
 pub(crate) fn backward(l: &[f64], n: usize, z: &[f64]) -> Vec<f64> {
     let mut x = z.to_vec();
+    backward_in_place(l, n, &mut x);
+    x
+}
+
+/// [`backward`] in place: `z` in, `x` out.
+fn backward_in_place(l: &[f64], n: usize, x: &mut [f64]) {
     for i in (0..n).rev() {
         for k in i + 1..n {
             x[i] -= l[k * n + i] * x[k];
         }
         x[i] /= l[i * n + i];
     }
-    x
 }
 
 /// `A x = b` for a row-major `A` that is positive definite, by Cholesky;
 /// `None` where it is not.
 pub(crate) fn chol_solve(a: &[f64], n: usize, b: &[f64]) -> Option<Vec<f64>> {
-    let l = cholesky(a, n)?;
-    Some(backward(&l, n, &forward(&l, n, b)))
+    let mut x = b.to_vec();
+    chol_solve_in(a, n, &mut x, &mut Vec::new()).then_some(x)
+}
+
+/// [`chol_solve`] in place, `b` in and `x` out, its factor written over
+/// `l`, so a row reuses both vectors: `false`, `bx` as it was, where `A`
+/// is not positive definite.
+pub(crate) fn chol_solve_in(a: &[f64], n: usize, bx: &mut [f64], l: &mut Vec<f64>) -> bool {
+    if !cholesky_into(a, n, l) {
+        return false;
+    }
+    forward_in_place(l, n, bx);
+    backward_in_place(l, n, bx);
+    true
 }
 
 /// `A x = b` by Gaussian elimination with partial pivoting, `None` for a

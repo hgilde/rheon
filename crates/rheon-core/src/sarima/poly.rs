@@ -5,24 +5,38 @@
 /// `B^0`: `sign = -1` for an autoregressive factor (`1 - phi_1 B - ...`),
 /// `+1` for a moving-average one (`1 + theta_1 B + ...`).
 pub(crate) fn lag_poly(coefs: &[f64], step: usize, sign: f64) -> Vec<f64> {
-    let mut out = vec![0.0; coefs.len() * step + 1];
+    let mut out = Vec::new();
+    lag_poly_into(coefs, step, sign, &mut out);
+    out
+}
+
+/// [`lag_poly`] written over `out`, so a row reuses its vector.
+pub(crate) fn lag_poly_into(coefs: &[f64], step: usize, sign: f64, out: &mut Vec<f64>) {
+    out.clear();
+    out.resize(coefs.len() * step + 1, 0.0);
     out[0] = 1.0;
     for (i, c) in coefs.iter().enumerate() {
         out[(i + 1) * step] = sign * c;
     }
-    out
 }
 
 /// The product of two polynomials, coefficients from `B^0` (a convolution,
 /// numpy's `polymul` on the same coefficients).
 pub(crate) fn polymul(a: &[f64], b: &[f64]) -> Vec<f64> {
-    let mut out = vec![0.0; a.len() + b.len() - 1];
+    let mut out = Vec::new();
+    polymul_into(a, b, &mut out);
+    out
+}
+
+/// [`polymul`] written over `out`, so a row reuses its vector.
+pub(crate) fn polymul_into(a: &[f64], b: &[f64], out: &mut Vec<f64>) {
+    out.clear();
+    out.resize(a.len() + b.len() - 1, 0.0);
     for (i, x) in a.iter().enumerate() {
         for (j, y) in b.iter().enumerate() {
             out[i + j] += x * y;
         }
     }
-    out
 }
 
 /// Whether `1 - phi_1 z - ... - phi_p z^p` has every root outside the unit

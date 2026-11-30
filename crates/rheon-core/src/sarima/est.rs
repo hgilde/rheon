@@ -92,9 +92,9 @@ use std::collections::VecDeque;
 
 use serde::{Deserialize, Serialize};
 
-use super::poly::{lag_poly, polymul};
-use super::transform::{constrain, partials};
-use crate::garch::linalg::{chol_solve, lu_solve};
+use super::poly::{lag_poly_into, polymul_into};
+use super::transform::{Constrain, constrain_into, partials};
+use crate::garch::linalg::{chol_solve_in, lu_solve};
 use crate::garch::optim::{Eval, maximize};
 
 /// A fit's Newton decrement at Kish's count of rows, in nats, at most
@@ -194,9 +194,25 @@ impl Shape {
     /// The parameters and their Jacobian `dpar/dx`, row-major `n x n`
     /// (block diagonal), from the unconstrained `x`.
     pub(crate) fn params(&self, x: &[f64]) -> (Vec<f64>, Vec<f64>) {
+        let (mut par, mut jac) = (Vec::new(), Vec::new());
+        self.params_into(x, &mut par, &mut jac, &mut Constrain::default());
+        (par, jac)
+    }
+
+    /// [`Shape::params`] written over `par` and `jac`, the transforms'
+    /// working space `con`, so a row reuses its vectors.
+    pub(crate) fn params_into(
+        &self,
+        x: &[f64],
+        par: &mut Vec<f64>,
+        jac: &mut Vec<f64>,
+        con: &mut Constrain,
+    ) {
         let n = self.n();
-        let mut par = x.to_vec();
-        let mut jac = vec![0.0; n * n];
+        par.clear();
+        par.extend_from_slice(x);
+        jac.clear();
+        jac.resize(n * n, 0.0);
         let mut at = 0;
         let blocks = [
             (self.k, None),
@@ -208,11 +224,11 @@ impl Shape {
         for (len, form) in blocks {
             match form {
                 Some(ar) if len > 0 => {
-                    let (c, d) = constrain(&x[at..at + len], ar);
-                    par[at..at + len].copy_from_slice(&c);
+                    constrain_into(&x[at..at + len], ar, con);
+                    par[at..at + len].copy_from_slice(&con.y);
                     for i in 0..len {
                         for m in 0..len {
-                            jac[(at + i) * n + at + m] = d[i * len + m];
+                            jac[(at + i) * n + at + m] = con.dy[i * len + m];
                         }
                     }
                 }
@@ -224,7 +240,6 @@ impl Shape {
             }
             at += len;
         }
-        (par, jac)
     }
 
     /// Whether `x` puts a transformed polynomial on its bound.
@@ -248,7 +263,7 @@ impl Shape {
 
 /// The polynomials of a set of parameters: each factor and the two
 /// products, coefficients from `B^0`.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub(crate) struct Polys {
     beta: Vec<f64>,
     a: Vec<f64>,
@@ -261,22 +276,24 @@ pub(crate) struct Polys {
 
 impl Polys {
     pub(crate) fn new(shape: &Shape, par: &[f64]) -> Self {
+        let mut pol = Self::default();
+        pol.set(shape, par);
+        pol
+    }
+
+    /// The polynomials of `par` written over these, so a row reuses their
+    /// vectors.
+    pub(crate) fn set(&mut self, shape: &Shape, par: &[f64]) {
         let Shape { k, p, q, sp, s, .. } = *shape;
         let s = s.max(1);
-        let beta = par[..k].to_vec();
-        let phi = lag_poly(&par[k..k + p], 1, -1.0);
-        let theta = lag_poly(&par[k + p..k + p + q], 1, 1.0);
-        let sphi = lag_poly(&par[k + p + q..k + p + q + sp], s, -1.0);
-        let stheta = lag_poly(&par[k + p + q + sp..], s, 1.0);
-        Self {
-            beta,
-            a: polymul(&phi, &sphi),
-            c: polymul(&theta, &stheta),
-            phi,
-            sphi,
-            theta,
-            stheta,
-        }
+        self.beta.clear();
+        self.beta.extend_from_slice(&par[..k]);
+        lag_poly_into(&par[k..k + p], 1, -1.0, &mut self.phi);
+        lag_poly_into(&par[k + p..k + p + q], 1, 1.0, &mut self.theta);
+        lag_poly_into(&par[k + p + q..k + p + q + sp], s, -1.0, &mut self.sphi);
+        lag_poly_into(&par[k + p + q + sp..], s, 1.0, &mut self.stheta);
+        polymul_into(&self.phi, &self.sphi, &mut self.a);
+        polymul_into(&self.theta, &self.stheta, &mut self.c);
     }
 }
 
@@ -663,9 +680,15 @@ fn congruent(m: &[f64], j: &[f64], n: usize) -> Vec<f64> {
 
 /// `J' v`.
 fn transposed(j: &[f64], v: &[f64], n: usize) -> Vec<f64> {
-    (0..n)
-        .map(|a| (0..n).map(|c| j[c * n + a] * v[c]).sum())
-        .collect()
+    let mut out = Vec::with_capacity(n);
+    transposed_into(j, v, n, &mut out);
+    out
+}
+
+/// [`transposed`] written over `out`.
+fn transposed_into(j: &[f64], v: &[f64], n: usize, out: &mut Vec<f64>) {
+    out.clear();
+    out.extend((0..n).map(|a| (0..n).map(|c| j[c * n + a] * v[c]).sum::<f64>()));
 }
 
 /// The concentrated conditional log-likelihood at the unconstrained `x`,
@@ -880,6 +903,36 @@ pub(crate) fn fit(shape: &Shape, buf: &Buffer, bound: f64) -> Result<Accepted, S
     })
 }
 
+/// A started target's working space for a slot, shared by every target of
+/// a model: the parameters and their Jacobian, the transforms' stages, the
+/// polynomials, the signals, the step's right-hand side and its Cholesky
+/// factor, each written over on every slot, so a row allocates nothing.
+/// Not state, so a clone starts empty and two are always equal.
+#[derive(Debug, Default)]
+pub(crate) struct Work {
+    par: Vec<f64>,
+    jac: Vec<f64>,
+    con: Constrain,
+    pol: Polys,
+    xf: Vec<f64>,
+    psi: Vec<f64>,
+    pu: Vec<f64>,
+    step: Vec<f64>,
+    l: Vec<f64>,
+}
+
+impl Clone for Work {
+    fn clone(&self) -> Self {
+        Self::default()
+    }
+}
+
+impl PartialEq for Work {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
 /// A started target's estimator: the unconstrained parameters, `sigma2`,
 /// the weight `V`, `R` (row-major, in the unconstrained coordinates) and
 /// the rings.
@@ -918,7 +971,7 @@ impl Run {
     /// weight above 0, the step, the residual kept at the new parameters.
     /// `xw` is what the prediction reads; `kept`, what the rings keep: the
     /// same on a learned row, `None` on a row of weight 0, which keeps
-    /// nothing of its own.
+    /// nothing of its own. `work` is the slot's working space.
     pub(crate) fn slot(
         &mut self,
         shape: &Shape,
@@ -926,23 +979,32 @@ impl Run {
         weight: f64,
         xw: Option<&[f64]>,
         kept: Option<&[f64]>,
+        work: &mut Work,
     ) -> f64 {
         let n = shape.n();
-        let (par, jac) = shape.params(&self.x);
-        let pol = Polys::new(shape, &par);
-        let w_hat = self.rings.w_hat(&pol, xw);
+        let Work {
+            par,
+            jac,
+            con,
+            pol,
+            xf,
+            psi,
+            pu,
+            step,
+            l,
+        } = work;
+        shape.params_into(&self.x, par, jac, con);
+        pol.set(shape, par);
+        let w_hat = self.rings.w_hat(pol, xw);
         let learn = w.filter(|_| weight > 0.0 && w_hat.is_finite());
         let Some(w) = learn else {
-            let (mut xf, mut psi) = (Vec::new(), Vec::new());
-            self.rings.pass(shape, &pol, None, kept, &mut xf, &mut psi);
+            self.rings.pass(shape, pol, None, kept, xf, psi);
             return w_hat;
         };
         let e = w - w_hat;
-        let mut xf = Vec::with_capacity(shape.k);
-        self.rings.xf_now(&pol, xw, &mut xf);
-        let mut psi = Vec::with_capacity(n);
-        self.rings.psi(shape, &xf, &mut psi);
-        let pu = transposed(&jac, &psi, n);
+        self.rings.xf_now(pol, xw, xf);
+        self.rings.psi(shape, xf, psi);
+        transposed_into(jac, psi, n, pu);
         self.v += weight;
         let a = weight / self.v;
         for i in 0..n {
@@ -951,22 +1013,23 @@ impl Run {
                 *m += a * (pu[i] * pu[j] - *m);
             }
         }
-        let rhs: Vec<f64> = pu.iter().map(|v| v * e).collect();
-        if let Some(step) = chol_solve(&self.rm, n, &rhs) {
-            for (x, d) in self.x.iter_mut().zip(&step) {
+        step.clear();
+        step.extend(pu.iter().map(|v| v * e));
+        if chol_solve_in(&self.rm, n, step, l) {
+            for (x, d) in self.x.iter_mut().zip(step.iter()) {
                 *x += a * d;
             }
         }
         self.sigma2 += a * (e * e - self.sigma2);
         // The residual kept is the a-posteriori one, at the new parameters.
-        let (par, _) = shape.params(&self.x);
-        let pol = Polys::new(shape, &par);
-        let z_hat = self.rings.z_hat(&pol);
-        let exog = Rings::exog(&pol, xw);
+        shape.params_into(&self.x, par, jac, con);
+        pol.set(shape, par);
+        let z_hat = self.rings.z_hat(pol);
+        let exog = Rings::exog(pol, xw);
         let z = w - exog;
         let e_post = z - z_hat;
-        self.rings.xf_now(&pol, xw, &mut xf);
-        self.rings.keep(&pol, z, e_post, xw, &xf);
+        self.rings.xf_now(pol, xw, xf);
+        self.rings.keep(pol, z, e_post, xw, xf);
         w_hat
     }
 

@@ -17,16 +17,42 @@
 //! its roots too lie outside the circle and it is invertible. Every
 //! stationary (invertible) polynomial has exactly one `u`.
 
-/// The coefficients of `u`'s polynomial, `-y[n-1]` (`ar`) or `y[n-1]`, and
-/// their Jacobian `d coef_i / d u_m`, row-major `n x n`.
+/// [`constrain_into`]'s coefficients and Jacobian as new vectors.
+#[cfg(test)]
 pub(crate) fn constrain(u: &[f64], ar: bool) -> (Vec<f64>, Vec<f64>) {
+    let mut work = Constrain::default();
+    constrain_into(u, ar, &mut work);
+    (work.y, work.dy)
+}
+
+/// The transform's working space: the coefficients `y` and their Jacobian
+/// `dy` when it is done, and the stage it builds beside them. Written over
+/// on each call, so a row reuses its vectors.
+#[derive(Debug, Default)]
+pub(crate) struct Constrain {
+    pub(crate) y: Vec<f64>,
+    pub(crate) dy: Vec<f64>,
+    ny: Vec<f64>,
+    ndy: Vec<f64>,
+}
+
+/// The coefficients of `u`'s polynomial, `-y[n-1]` (`ar`) or `y[n-1]`,
+/// into `work.y`, and their Jacobian `d coef_i / d u_m`, row-major `n x n`,
+/// into `work.dy`.
+pub(crate) fn constrain_into(u: &[f64], ar: bool, work: &mut Constrain) {
     let n = u.len();
     let sign = if ar { -1.0 } else { 1.0 };
     // `y` and `dy[i][m] = d y_i / d u_m` of the stage before.
-    let mut y = vec![0.0; n];
-    let mut dy = vec![0.0; n * n];
-    let mut ny = vec![0.0; n];
-    let mut ndy = vec![0.0; n * n];
+    let Constrain { y, dy, ny, ndy } = work;
+    for (v, len) in [
+        (&mut *y, n),
+        (&mut *dy, n * n),
+        (&mut *ny, n),
+        (&mut *ndy, n * n),
+    ] {
+        v.clear();
+        v.resize(len, 0.0);
+    }
     for k in 0..n {
         let s = (1.0 + u[k] * u[k]).sqrt();
         let r = u[k] / s;
@@ -47,13 +73,12 @@ pub(crate) fn constrain(u: &[f64], ar: bool) -> (Vec<f64>, Vec<f64>) {
         y[..=k].copy_from_slice(&ny[..=k]);
         dy[..(k + 1) * n].copy_from_slice(&ndy[..(k + 1) * n]);
     }
-    for v in &mut y {
+    for v in y.iter_mut() {
         *v *= sign;
     }
-    for v in &mut dy {
+    for v in dy.iter_mut() {
         *v *= sign;
     }
-    (y, dy)
 }
 
 /// The partial autocorrelations of `u`, `u_k / sqrt(1 + u_k^2)`.

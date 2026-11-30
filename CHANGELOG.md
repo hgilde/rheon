@@ -3576,6 +3576,25 @@ model that only the new build has is listed as an addition and passes.
 
 ### Performance
 
+- **`sarima` at estimated parameters allocates nothing a row after its
+  start.** Each row formed the parameters and their Jacobian from the
+  unconstrained coordinates twice (before the step and after it, each
+  polynomial's transform with four vectors of its own), the lag
+  polynomials and their two products twice, and the signals, the step's
+  right-hand side and its Cholesky factor, all new vectors: 65.7
+  allocations a row in the instruction-count case, an ARMA(1,1) with a
+  seasonal ARMA(1,1) at a season of 24, and 42 at two regressors, where
+  the row's differenced regressors were copied besides. They are written
+  over in a working space the model keeps now, which is not state: the
+  saved model and every output are as they were, to the bit. The
+  allocator's work was most of the row, and how far it searched followed
+  the heap's state, so the case's count moved from one build to the next
+  under Linux's allocator. On macOS arm64 (release, the case's measured
+  block of 1,000 rows after its 2,000-row warm-up, instructions retired
+  and cycles from `proc_pid_rusage`, the minimum of five fresh setups,
+  three before-after-after-before alternations, load 4 to 6): 62,474 to
+  12,607 instructions a row (0.20), 2,085 to 503 ns a row (0.24).
+
 - **`rp.ops.ewm_profile`'s harmonic variance keeps a second Gram** for
   its residual freedom (the entry in Changed), `p(p + 1)/2` numbers more a
   Gram, held in the vector of the first so a decay and a merge move both

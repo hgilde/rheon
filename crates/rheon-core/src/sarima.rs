@@ -547,6 +547,9 @@ pub struct Sarima {
     xw: Scratch,
     #[serde(skip)]
     work: Work,
+    /// A started estimator's working space for a slot: not state.
+    #[serde(skip)]
+    est_work: est::Work,
 }
 
 impl Sarima {
@@ -583,6 +586,7 @@ impl Sarima {
             warning: None,
             xw: Scratch(Vec::with_capacity(cfg.n_features)),
             work: Work::default(),
+            est_work: est::Work::default(),
             ssm,
             cfg,
         })
@@ -781,7 +785,7 @@ impl Sarima {
             (!w.is_nan()).then_some(w)
         });
         let y_hat = match self.est[j].run.as_mut() {
-            Some(run) => run.slot(&shape, w, weight, xw, kept_xw) - lpart,
+            Some(run) => run.slot(&shape, w, weight, xw, kept_xw, &mut self.est_work) - lpart,
             None => {
                 let with = self.bytes().saturating_add(Self::buffer_bytes(&self.cfg));
                 let cap = self.cfg.cap();
@@ -802,13 +806,17 @@ impl Sarima {
         y_hat
     }
 
-    /// The slot's differenced regressors, where every one is known.
-    fn known_xw(&self) -> Option<Vec<f64>> {
-        self.xw
-            .0
-            .iter()
-            .all(|v| v.is_finite())
-            .then(|| self.xw.0.clone())
+    /// The slot's differenced regressors, taken out of `xw` for the slot's
+    /// estimators to read (`take_xw`'s list is put back by `put_xw`, so a
+    /// row allocates nothing), with whether every one is known.
+    fn take_xw(&mut self) -> (Vec<f64>, bool) {
+        let xw = std::mem::take(&mut self.xw.0);
+        let known = xw.iter().all(|v| v.is_finite());
+        (xw, known)
+    }
+
+    fn put_xw(&mut self, xw: Vec<f64>) {
+        self.xw.0 = xw;
     }
 
     /// The slot's differenced regressors into `xw`: NaN where their rings
@@ -853,10 +861,11 @@ impl Sarima {
         let diff = self.cfg.diff();
         self.exog_into(None);
         if self.cfg.estimate.is_some() {
-            let xw = self.known_xw();
+            let (xw, known) = self.take_xw();
             for j in 0..self.series.len() {
-                self.est_slot(j, None, 0.0, xw.as_deref(), false, true);
+                self.est_slot(j, None, 0.0, known.then_some(&xw[..]), false, true);
             }
+            self.put_xw(xw);
             self.push_x(None);
             return;
         }
@@ -901,7 +910,7 @@ impl Sarima {
         // and so not a prediction formed from them in its value's place.
         let kept = learns || self.cfg.n_features == 0;
         if self.cfg.estimate.is_some() {
-            let xw = self.known_xw();
+            let (xw, known) = self.take_xw();
             // A target not observed on the row learns nothing from it: the
             // slot keeps nothing of the row for that target (its features
             // enter its estimator as unknown, and no prediction formed from
@@ -914,7 +923,7 @@ impl Sarima {
                 any |= observed;
                 let yj = target.filter(|_| observed && self.over.is_none());
                 let fill = observed || self.cfg.n_features == 0;
-                let y_hat = self.est_slot(j, yj, weight, xw.as_deref(), observed, fill);
+                let y_hat = self.est_slot(j, yj, weight, known.then_some(&xw[..]), observed, fill);
                 if self.series[j].weight >= floor {
                     out.pred[j] = y_hat;
                 }
@@ -922,6 +931,7 @@ impl Sarima {
                     self.series[j].weight += weight;
                 }
             }
+            self.put_xw(xw);
             self.push_x(any.then_some(x));
             self.n_eff += weight;
             return;
